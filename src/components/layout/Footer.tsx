@@ -12,8 +12,8 @@ import {
 
 const CONTACT = {
   email: "info@greencycle.com",
-  phone: "+880 1XXXXXXXXX",
-  location: "Bangladesh",
+  phone: "+880 17 99 009900",
+  location: "Gazipur, Dhaka, Bangladesh",
 };
 
 const QUICK_LINKS = [
