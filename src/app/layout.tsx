@@ -3,6 +3,7 @@ import { Geist, Google_Sans_Flex } from "next/font/google";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import "./globals.css";
+import { cn } from "@/lib/utils";
 
 const googleSans = Google_Sans_Flex({
   variable: "--font-google-sans",
@@ -10,11 +11,7 @@ const googleSans = Google_Sans_Flex({
   display: "swap",
 });
 
-const geistSans = Geist({
-  variable: "--font-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: {
@@ -29,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${googleSans.variable} h-full antialiased`}
+      className={cn("h-full", "antialiased", googleSans.variable, "font-sans", geist.variable)}
     >
       <body className="flex min-h-full flex-col bg-surface font-sans text-ink">
         <Navbar />
