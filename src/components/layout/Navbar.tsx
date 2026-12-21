@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
+import { signOut, useSession } from "@/lib/auth-client";
+import { getDashboardPath } from "@/lib/roles";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -30,9 +34,42 @@ function isActiveRoute(pathname: string, href: string) {
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { data: session, isPending } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const user = session?.user;
+
+  async function handleSignOut() {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setMenuOpen(false);
+
+    try {
+      const { error } = await signOut();
+
+      if (error) {
+        toast.error("Sign-out failed", {
+          description: "Please try signing out again.",
+        });
+        return;
+      }
+
+      toast.success("Signed out", {
+        description: "You have been signed out securely.",
+      });
+      router.push("/");
+      router.refresh();
+    } catch {
+      toast.error("Sign-out failed", {
+        description: "Please try signing out again.",
+      });
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
 
   useEffect(() => {
     if (!menuOpen) {
@@ -114,18 +151,51 @@ export function Navbar() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="hidden items-center gap-3 lg:flex">
-            <Link
-              href="/login"
-              className={`${secondaryButtonClasses} h-10 px-5`}
-            >
-              Login
-            </Link>
-            <Link
-              href="/register"
-              className={`${primaryButtonClasses} h-10 px-5`}
-            >
-              Register
-            </Link>
+            {isPending ? (
+              <div
+                aria-hidden="true"
+                className="h-10 w-44 animate-pulse rounded-md bg-surface"
+              />
+            ) : user ? (
+              <>
+                <Link
+                  href={getDashboardPath(user.role)}
+                  className={`${primaryButtonClasses} h-10 px-5`}
+                >
+                  Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className={`${secondaryButtonClasses} h-10 px-5 disabled:opacity-70`}
+                >
+                  {isSigningOut ? (
+                    <>
+                      <LoaderCircle className="mr-2 size-4 animate-spin" />
+                      Signing out...
+                    </>
+                  ) : (
+                    "Logout"
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className={`${secondaryButtonClasses} h-10 px-5`}
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  className={`${primaryButtonClasses} h-10 px-5`}
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -191,20 +261,54 @@ export function Navbar() {
           </ul>
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-4">
-            <Link
-              href="/login"
-              onClick={() => setMenuOpen(false)}
-              className={`${secondaryButtonClasses} h-11 w-full px-5`}
-            >
-              Login
-            </Link>
-            <Link
-              href="/register"
-              onClick={() => setMenuOpen(false)}
-              className={`${primaryButtonClasses} h-11 w-full px-5`}
-            >
-              Register
-            </Link>
+            {isPending ? (
+              <div
+                aria-hidden="true"
+                className="col-span-2 h-11 w-full animate-pulse rounded-md bg-surface"
+              />
+            ) : user ? (
+              <>
+                <Link
+                  href={getDashboardPath(user.role)}
+                  onClick={() => setMenuOpen(false)}
+                  className={`${primaryButtonClasses} h-11 w-full px-5`}
+                >
+                  Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSigningOut}
+                  className={`${secondaryButtonClasses} h-11 w-full px-5 disabled:opacity-70`}
+                >
+                  {isSigningOut ? (
+                    <>
+                      <LoaderCircle className="mr-2 size-4 animate-spin" />
+                      Signing out...
+                    </>
+                  ) : (
+                    "Logout"
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${secondaryButtonClasses} h-11 w-full px-5`}
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setMenuOpen(false)}
+                  className={`${primaryButtonClasses} h-11 w-full px-5`}
+                >
+                  Register
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       </div>

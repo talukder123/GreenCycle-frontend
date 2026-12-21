@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Google_Sans_Flex } from "next/font/google";
+import { Toaster } from "sonner";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import "./globals.css";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Navbar />
         {children}
         <Footer />
+        <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
   );
