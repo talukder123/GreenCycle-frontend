@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, ShieldCheck } from "lucide-react";
-import { LogoutButton } from "@/components/dashboard/LogoutButton";
 import type { UserRole } from "@/lib/roles";
 
 type DashboardUser = {
@@ -31,24 +30,20 @@ export function RoleDashboard({
   links?: DashboardLink[];
 }) {
   return (
-    <main className="flex-1 bg-surface">
+    <div className="flex-1 bg-surface">
       <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-deep-green/15 bg-white p-6 shadow-[0_28px_90px_-40px_rgba(5,46,22,0.35)] sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
-                <span aria-hidden="true" className="h-px w-6 bg-forest" />
-                {roleLabel} dashboard
-              </p>
-              <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight text-midnight">
-                {heading}
-              </h1>
-              <p className="mt-2 max-w-xl font-sans text-sm leading-6 text-ink/65">
-                {description}
-              </p>
-            </div>
-
-            <LogoutButton />
+          <div>
+            <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
+              <span aria-hidden="true" className="h-px w-6 bg-forest" />
+              {roleLabel} dashboard
+            </p>
+            <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight text-midnight">
+              {heading}
+            </h1>
+            <p className="mt-2 max-w-xl font-sans text-sm leading-6 text-ink/65">
+              {description}
+            </p>
           </div>
 
           <dl className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -114,6 +109,6 @@ export function RoleDashboard({
           ) : null}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

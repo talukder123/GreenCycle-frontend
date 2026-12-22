@@ -32,7 +32,7 @@ export default async function AdminOperatorsPage() {
   }
 
   return (
-    <main className="flex-1 bg-surface">
+    <div className="flex-1 bg-surface">
       <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-6">
           <Link
@@ -115,6 +115,6 @@ export default async function AdminOperatorsPage() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Google_Sans_Flex } from "next/font/google";
 import { Toaster } from "sonner";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -30,9 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={cn("h-full", "antialiased", googleSans.variable, "font-sans", geist.variable)}
     >
       <body className="flex min-h-full flex-col bg-surface font-sans text-ink">
-        <Navbar />
         {children}
-        <Footer />
         <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
