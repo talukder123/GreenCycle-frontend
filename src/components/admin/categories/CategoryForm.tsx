@@ -1,13 +1,19 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { CategoryImage } from "@/components/admin/categories/CategoryImage";
+import { CategoryImageField } from "@/components/admin/categories/CategoryImageField";
 import { categoriesApi } from "@/lib/api/categories";
 import { getApiErrorMessage } from "@/lib/api/client";
+import { uploadsApi } from "@/lib/api/uploads";
 import type { Category } from "@/lib/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +29,7 @@ type CategoryFormProps = {
   onSuccess?: (category: Category) => void;
 };
 
-type FieldName = "name" | "description" | "image" | "pricePerKg";
+type FieldName = "name" | "description" | "pricePerKg";
 
 type FormValues = {
   name: string;
@@ -33,14 +39,22 @@ type FormValues = {
   isActive: boolean;
 };
 
-type FormErrors = Partial<Record<FieldName, string>>;
+type FormErrors = Partial<Record<FieldName | "image", string>>;
 
 const FIELD_NAMES: readonly FieldName[] = [
   "name",
   "description",
-  "image",
   "pricePerKg",
 ];
+
+const ALLOWED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+];
+
+const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
 
 const IMAGE_SOURCE_PATTERN = /^(https?:\/\/|\/|data:image\/)/i;
 
@@ -63,6 +77,36 @@ function getInitialValues(category?: Category): FormValues {
   };
 }
 
+function validateImageFile(file: File): string | undefined {
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    return "Use a JPG, PNG, WEBP, or GIF image.";
+  }
+
+  if (file.size === 0) {
+    return "The selected image file is empty.";
+  }
+
+  if (file.size > MAX_IMAGE_FILE_SIZE) {
+    return "Image must be 5 MB or smaller.";
+  }
+
+  return undefined;
+}
+
+function validateImageUrl(value: string): string | undefined {
+  const imageUrl = value.trim();
+
+  if (!imageUrl) {
+    return "Category image is required. Upload a file or enter an image URL.";
+  }
+
+  if (!IMAGE_SOURCE_PATTERN.test(imageUrl)) {
+    return "Enter a valid image URL or path.";
+  }
+
+  return undefined;
+}
+
 function validateField(
   field: FieldName,
   values: FormValues
@@ -82,14 +126,6 @@ function validateField(
       if (!description) return "Description is required.";
       if (description.length > 1000) {
         return "Description must be 1000 characters or fewer.";
-      }
-      return undefined;
-    }
-    case "image": {
-      const image = values.image.trim();
-      if (!image) return "Category image is required.";
-      if (!IMAGE_SOURCE_PATTERN.test(image)) {
-        return "Enter a valid image URL or path.";
       }
       return undefined;
     }
@@ -125,13 +161,11 @@ function FormField({
   id,
   label,
   error,
-  hint,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
-  hint?: string;
   children: ReactNode;
 }) {
   return (
@@ -140,9 +174,6 @@ function FormField({
         {label}
       </Label>
       {children}
-      {hint ? (
-        <p className="text-xs leading-5 text-ink/55">{hint}</p>
-      ) : null}
       {error ? (
         <p
           id={`${id}-error`}
@@ -167,7 +198,19 @@ export function CategoryForm({
     getInitialValues(category)
   );
   const [errors, setErrors] = useState<FormErrors>({});
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState(
+    category?.image ?? ""
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   function updateField(field: FieldName, value: string) {
     const nextValues = { ...values, [field]: value };
@@ -188,11 +231,53 @@ export function CategoryForm({
     }));
   }
 
+  function handleImageUrlChange(value: string) {
+    const nextValues = { ...values, image: value };
+    setValues(nextValues);
+    setSelectedFile(null);
+    setImagePreview(value.trim());
+    setErrors((current) => ({ ...current, image: undefined }));
+  }
+
+  function handleImageChange(file: File | null) {
+    if (!file) {
+      setSelectedFile(null);
+      setImagePreview(values.image.trim());
+      setErrors((current) => ({ ...current, image: undefined }));
+      return;
+    }
+
+    const validationError = validateImageFile(file);
+
+    if (validationError) {
+      setSelectedFile(null);
+      setImagePreview(values.image.trim());
+      setErrors((current) => ({
+        ...current,
+        image: validationError,
+      }));
+      return;
+    }
+
+    setSelectedFile(file);
+    setErrors((current) => ({ ...current, image: undefined }));
+    setImagePreview(URL.createObjectURL(file));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSubmitting) return;
 
     const nextErrors = validateForm(values);
+
+    if (selectedFile) {
+      const imageError = validateImageFile(selectedFile);
+      if (imageError) nextErrors.image = imageError;
+    } else {
+      const imageError = validateImageUrl(values.image);
+      if (imageError) nextErrors.image = imageError;
+    }
+
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
@@ -210,12 +295,22 @@ export function CategoryForm({
     }
 
     setIsSubmitting(true);
+    let isUploadingImage = false;
 
     try {
+      let imageUrl = values.image.trim();
+
+      if (selectedFile) {
+        isUploadingImage = true;
+        const uploaded = await uploadsApi.uploadImage(selectedFile);
+        imageUrl = uploaded.url;
+        isUploadingImage = false;
+      }
+
       const payload = {
         name: values.name.trim(),
         description: values.description.trim(),
-        image: values.image.trim(),
+        image: imageUrl,
         pricePerKg: Number(values.pricePerKg),
         isActive: values.isActive,
       };
@@ -229,6 +324,8 @@ export function CategoryForm({
           description: `"${updated.name}" was saved successfully.`,
         });
         setValues(getInitialValues(updated));
+        setSelectedFile(null);
+        setImagePreview(updated.image);
         onSuccess?.(updated);
       } else {
         const created = await categoriesApi.create(payload);
@@ -239,15 +336,18 @@ export function CategoryForm({
         router.refresh();
       }
     } catch (error) {
-      toast.error(
-        isEdit ? "Could not update category" : "Could not create category",
-        {
-          description: getApiErrorMessage(
-            error,
-            "Something went wrong. Please try again."
-          ),
-        }
-      );
+      const title = isUploadingImage
+        ? "Could not upload image"
+        : isEdit
+          ? "Could not update category"
+          : "Could not create category";
+
+      toast.error(title, {
+        description: getApiErrorMessage(
+          error,
+          "Something went wrong. Please try again."
+        ),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -374,46 +474,16 @@ export function CategoryForm({
           </div>
         </div>
 
-        <FormField
+        <CategoryImageField
           id="category-image"
-          label="Category image"
+          previewSrc={imagePreview}
+          imageUrl={values.image}
+          selectedFile={selectedFile}
           error={errors.image}
-          hint="Enter a hosted image URL or path. An image upload provider is not configured yet, so file uploads are not available."
-        >
-          <Input
-            id="category-image"
-            name="image"
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="https://example.com/category-image.jpg"
-            value={values.image}
-            onChange={(event) => updateField("image", event.target.value)}
-            onBlur={() => handleBlur("image")}
-            aria-invalid={Boolean(errors.image)}
-            aria-describedby={
-              errors.image ? "category-image-error" : undefined
-            }
-            className={inputClasses}
-          />
-        </FormField>
-
-        <div className="rounded-lg border border-deep-green/15 bg-white p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-heading text-xs font-semibold uppercase tracking-[0.12em] text-ink/55">
-              Image preview
-            </p>
-            {values.image.trim() ? null : (
-              <span className="text-xs text-ink/50">No image yet</span>
-            )}
-          </div>
-          <div className="mt-2 aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-surface">
-            <CategoryImage
-              src={values.image.trim()}
-              alt="Category image preview"
-            />
-          </div>
-        </div>
+          disabled={isSubmitting}
+          onUrlChange={handleImageUrlChange}
+          onFileChange={handleImageChange}
+        />
       </div>
 
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">

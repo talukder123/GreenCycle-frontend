@@ -14,7 +14,7 @@ const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "About Us", href: "/about" },
   { label: "Services", href: "/services" },
-  { label: "Categories", href: "/waste-categories" },
+  { label: "Waste Categories", href: "/waste-categories" },
 ] as const;
 
 const buttonBaseClasses =
