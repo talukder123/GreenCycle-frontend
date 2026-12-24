@@ -1,3 +1,5 @@
+import { clearAccessTokenCache, getAccessToken } from "@/lib/api/auth-token";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
@@ -7,6 +9,10 @@ export type ApiEnvelope<T> = {
   success?: boolean;
   message?: string;
   data?: T;
+};
+
+export type ApiRequestOptions = RequestInit & {
+  skipAuth?: boolean;
 };
 
 export class ApiError extends Error {
@@ -31,10 +37,11 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function apiRequest<T>(
+async function performFetch(
   path: string,
-  options: RequestInit = {}
-): Promise<T> {
+  options: RequestInit,
+  token: string | null
+): Promise<Response> {
   const normalizedBase = API_BASE_URL.replace(/\/+$/, "");
   const normalizedPath = path.replace(/^\/+/, "");
   const headers = new Headers(options.headers);
@@ -52,10 +59,12 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  let response: Response;
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
   try {
-    response = await fetch(`${normalizedBase}/${normalizedPath}`, {
+    return await fetch(`${normalizedBase}/${normalizedPath}`, {
       ...options,
       headers,
       cache: options.cache ?? "no-store",
@@ -65,6 +74,34 @@ export async function apiRequest<T>(
       "Could not reach the GreenCycle API. Make sure the backend server is running.",
       0
     );
+  }
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {}
+): Promise<T> {
+  const { skipAuth = false, ...requestInit } = options;
+  const hasExplicitAuth = new Headers(requestInit.headers).has("Authorization");
+
+  let token: string | null = null;
+  if (!skipAuth && !hasExplicitAuth) {
+    token = await getAccessToken();
+  }
+
+  let response = await performFetch(path, requestInit, token);
+
+  if (response.status === 401 && !skipAuth && !hasExplicitAuth) {
+    const freshToken = await getAccessToken({ forceRefresh: true });
+
+    if (freshToken && freshToken !== token) {
+      token = freshToken;
+      response = await performFetch(path, requestInit, token);
+    }
+
+    if (response.status === 401) {
+      clearAccessTokenCache();
+    }
   }
 
   let payload: ApiEnvelope<T> | null = null;

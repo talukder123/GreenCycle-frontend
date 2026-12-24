@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signOut, updateUser } from "@/lib/auth-client";
+import { clearAccessTokenCache } from "@/lib/api/auth-token";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { getDashboardPath } from "@/lib/roles";
 import { validatePhone } from "@/lib/validation";
@@ -109,6 +110,7 @@ export function CompleteProfileForm({
         return;
       }
 
+      clearAccessTokenCache();
       router.push("/login");
       router.refresh();
     } catch {

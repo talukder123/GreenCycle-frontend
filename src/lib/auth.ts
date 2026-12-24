@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { jwt } from "better-auth/plugins/jwt";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { normalizeRole } from "@/lib/roles";
 import { validateEmail, validateFullName, validatePassword, validatePhone } from "@/lib/validation";
 
 const client = new MongoClient(process.env.MONGODB_URI as string);
@@ -23,6 +25,8 @@ function roleNotAllowed() {
 }
 
 export const auth = betterAuth({
+  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
@@ -156,5 +160,23 @@ export const auth = betterAuth({
     client,
   }),
 
-  plugins: [nextCookies()],
+  plugins: [
+    nextCookies(),
+    jwt({
+      jwks: {
+        keyPairConfig: { alg: "EdDSA" },
+      },
+      jwt: {
+        issuer: process.env.JWT_ISSUER ?? "greencycle-auth",
+        audience: process.env.JWT_AUDIENCE ?? "greencycle-api",
+        expirationTime: "15m",
+        definePayload: ({ user }) => ({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: normalizeRole(user.role),
+        }),
+      },
+    }),
+  ],
 });

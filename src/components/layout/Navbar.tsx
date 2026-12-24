@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 import { signOut, useSession } from "@/lib/auth-client";
+import { clearAccessTokenCache } from "@/lib/api/auth-token";
 import { getDashboardPath } from "@/lib/roles";
 
 const NAV_LINKS = [
@@ -56,6 +57,8 @@ export function Navbar() {
         });
         return;
       }
+
+      clearAccessTokenCache();
 
       toast.success("Signed out", {
         description: "You have been signed out securely.",

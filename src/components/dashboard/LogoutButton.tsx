@@ -6,6 +6,7 @@ import { LoaderCircle, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth-client";
+import { clearAccessTokenCache } from "@/lib/api/auth-token";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -24,6 +25,8 @@ export function LogoutButton() {
         });
         return;
       }
+
+      clearAccessTokenCache();
 
       toast.success("Signed out", {
         description: "You have been signed out securely.",

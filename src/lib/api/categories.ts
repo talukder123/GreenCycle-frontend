@@ -11,7 +11,7 @@ export const categoriesApi = {
   },
 
   getActive(): Promise<Category[]> {
-    return apiRequest<Category[]>("/categories/active");
+    return apiRequest<Category[]>("/categories/active", { skipAuth: true });
   },
 
   getById(id: string): Promise<Category> {
