@@ -1,5 +1,5 @@
+import Image from "next/image";
 import Link from "next/link";
-import { RecycleIcon } from "@/components/ui/icons";
 
 type BrandLogoProps = {
   className?: string;
@@ -24,11 +24,17 @@ export function BrandLogo({
     >
       <span
         aria-hidden="true"
-        className={`flex h-9 w-9 items-center justify-center rounded-lg bg-forest transition-colors duration-200 group-hover:bg-deep-green ${
-          isOnDark ? "text-mint" : "text-white"
-        }`}
+        className="relative flex h-10 w-[60px] shrink-0 items-center justify-center"
       >
-        <RecycleIcon className="h-5 w-5" />
+        <Image
+          src="/images/greenCycle_logo.png"
+          alt=""
+          width={1536}
+          height={1024}
+          sizes="60px"
+          loading="eager"
+          className="h-full w-full object-contain"
+        />
       </span>
       <span
         className={`font-heading text-xl font-bold leading-tight tracking-tight ${
@@ -36,7 +42,9 @@ export function BrandLogo({
         }`}
       >
         Green
-        <span className={isOnDark ? "text-mint" : "text-forest"}>Cycle</span>
+        <span className={isOnDark ? "text-mint" : "text-forest"}>
+          Cycle
+        </span>
       </span>
     </Link>
   );

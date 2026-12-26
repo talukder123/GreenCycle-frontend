@@ -33,6 +33,26 @@ function buildPaymentListQuery(params: PaymentListParams): string {
 
 const MAX_PAGE_LIMIT = 100;
 
+async function getAllPaymentPages(
+  status?: TransactionStatus
+): Promise<PaymentDto[]> {
+  const buildParams = (page: number): PaymentListParams => ({
+    page,
+    limit: MAX_PAGE_LIMIT,
+    ...(status ? { status } : {}),
+  });
+
+  const firstPage = await paymentsApi.getMy(buildParams(1));
+  const items: PaymentDto[] = [...firstPage.items];
+
+  for (let page = 2; page <= firstPage.totalPages; page += 1) {
+    const nextPage = await paymentsApi.getMy(buildParams(page));
+    items.push(...nextPage.items);
+  }
+
+  return items;
+}
+
 export const paymentsApi = {
   getMy(params: PaymentListParams = {}): Promise<PaymentListResult> {
     return apiRequest<PaymentListResult>(
@@ -40,25 +60,11 @@ export const paymentsApi = {
     );
   },
 
-  async getAllMyPaid(): Promise<PaymentDto[]> {
-    const firstPage = await paymentsApi.getMy({
-      page: 1,
-      limit: MAX_PAGE_LIMIT,
-      status: "PAID",
-    });
+  getAllMy(): Promise<PaymentDto[]> {
+    return getAllPaymentPages();
+  },
 
-    const items: PaymentDto[] = [...firstPage.items];
-
-    for (let page = 2; page <= firstPage.totalPages; page += 1) {
-      const nextPage = await paymentsApi.getMy({
-        page,
-        limit: MAX_PAGE_LIMIT,
-        status: "PAID",
-      });
-
-      items.push(...nextPage.items);
-    }
-
-    return items;
+  getAllMyPaid(): Promise<PaymentDto[]> {
+    return getAllPaymentPages("PAID");
   },
 };

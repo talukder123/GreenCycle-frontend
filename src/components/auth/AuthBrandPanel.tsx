@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import Image from "next/image";
 import { Leaf, ShieldCheck, Truck } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { RecycleIcon } from "@/components/ui/icons";
@@ -62,8 +63,19 @@ function EcoOrbit() {
       />
 
       <div className="absolute inset-0 grid place-items-center">
-        <div className="grid size-28 place-items-center rounded-full border border-mint/30 bg-white/[0.06] shadow-[0_0_70px_-10px_rgba(187,247,208,0.5)] backdrop-blur">
-          <RecycleIcon className="size-14 text-mint" />
+        <div
+          aria-hidden="true"
+          className="grid size-28 place-items-center rounded-full border border-mint/30 bg-white/[0.06] shadow-[0_0_70px_-10px_rgba(187,247,208,0.5)] backdrop-blur"
+        >
+          <Image
+            src="/images/greenCycle_logo.png"
+            alt=""
+            width={1536}
+            height={1024}
+            sizes="112px"
+            loading="eager"
+            className="h-16 w-24 object-contain"
+          />
         </div>
       </div>
 

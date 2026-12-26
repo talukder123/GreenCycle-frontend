@@ -257,6 +257,21 @@ export function formatDate(value: string | Date | null | undefined): string {
   );
 }
 
+export function formatDateTime(
+  value: string | Date | null | undefined
+): string {
+  const date = parseDateInput(value);
+
+  if (!date) {
+    return "—";
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
 export function formatCount(
   value: number | null | undefined
 ): string {

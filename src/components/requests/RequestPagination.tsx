@@ -64,6 +64,7 @@ export function RequestPagination({
   totalItems,
   limit,
   onPageChange,
+  itemLabel = "requests",
   className,
 }: {
   page: number;
@@ -71,6 +72,7 @@ export function RequestPagination({
   totalItems: number;
   limit: number;
   onPageChange: (page: number) => void;
+  itemLabel?: string;
   className?: string;
 }) {
   const safeTotalPages = Math.max(totalPages, 1);
@@ -105,7 +107,7 @@ export function RequestPagination({
         <span className="hidden sm:inline">
           {" "}
           · Showing {formatCount(start)}–{formatCount(end)} of{" "}
-          {formatCount(totalItems)} requests
+          {formatCount(totalItems)} {itemLabel}
         </span>
       </p>
 
