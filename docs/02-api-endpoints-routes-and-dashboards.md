@@ -132,6 +132,7 @@ Better Auth handles sign-in, registration, Google OAuth, session and sign-out. T
 |---|---|---|---|
 | GET | `/api/users/me` | Authenticated | Current verified user/profile/role |
 | PATCH | `/api/users/me` | Authenticated | Update own editable profile |
+| GET | `/api/users/:userId` | Admin | Read safe user details |
 | POST | `/api/uploads/image` | Authenticated, role/resource rules | Upload image and return hosted URL |
 
 ### 7.2 Public categories and service areas
@@ -147,33 +148,35 @@ Better Auth handles sign-in, registration, Google OAuth, session and sign-out. T
 | POST | `/api/requests` | Customer | Create request; backend validates categories/area and saves price snapshots |
 | GET | `/api/requests/my` | Customer | List own requests with pagination/filter/search |
 | GET | `/api/requests/:requestId` | Owner Customer, assigned Operator, Admin | Request details with role-safe fields |
-| PATCH | `/api/requests/:requestId/cancel` | Owner Customer; eligible statuses only | Cancel request |
+| PATCH | `/api/requests/:requestId` | Owner Customer, status `REQUESTED` only | Update editable request details |
+| PATCH | `/api/requests/:requestId/cancel` | Owner Customer; `REQUESTED`, `APPROVED` or `SCHEDULED` | Cancel request |
 | GET | `/api/dashboard/customer` | Customer | Customer summary cards and recent activity |
-| GET | `/api/payments/my` | Customer | Own payment history |
-| GET | `/api/payments/:paymentId` | Payment owner/Admin as permitted | Payment details |
 
-### 7.4 Payment — one gateway only
+### 7.4 Payment — Stripe Checkout (Sandbox/Test Mode)
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/payments/initiate` | Customer, own eligible request | Backend creates gateway session for final fee |
-| GET | `/api/payments/:paymentId/status` | Payment owner/Admin | Return server-confirmed payment status |
-| POST | `/api/payments/webhook` | Gateway signature/verification only | Verify gateway event and update transaction/request idempotently |
-| POST | `/api/payments/:paymentId/verify` | Server-controlled/secured return flow | Verify transaction with gateway where gateway integration requires it |
+| POST | `/api/payments/initiate` | Customer, own eligible `AWAITING_PAYMENT` request | Backend creates Stripe Checkout Session from server-side BDT `finalFee` |
+| GET | `/api/payments/my` | Customer | Own payment history (paginated) |
+| GET | `/api/payments/:paymentId` | Payment owner/Admin as permitted | Payment details |
+| GET | `/api/payments/:paymentId/status` | Payment owner/Admin | Server-confirmed transaction/request payment status |
+| POST | `/api/payments/webhook` | Stripe signature verification only | Verify raw-body Stripe event and update transaction/request idempotently |
 
-Use either SSLCommerz or Stripe, not both. Exact webhook/return mechanics depend on the chosen provider. Never mark payment successful from a frontend redirect alone.
+Use Stripe Checkout only in Sandbox/Test Mode (`greencycle sandbox`); never switch to Live mode or change BDT. The frontend Pay Now action redirects to the backend-returned Stripe Checkout URL (`window.location.assign`); the success/cancel result page only polls `GET /api/payments/:paymentId/status` and must never treat the redirect URL/query as proof of payment. Backend converts BDT two-decimal `finalFee` to integer poisha (`Math.round(finalFee * 100)`) and Stripe receives lowercase `currency: "bdt"`. Do not expose `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` in frontend code; `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...` is public and only needed for future Stripe.js use.
+
+Stripe Sandbox test card: `4242 4242 4242 4242`, any future expiry, any three-digit CVC, any valid test postal code. Test payments do not charge real money; deployed testing must use Test Mode backend credentials and a webhook endpoint in the same `greencycle sandbox` environment. Local Stripe CLI and deployed Dashboard webhook setup are documented in `backend/dcos/02-api-development-and-route-handling.md` section 8.
 
 ### 7.5 Operator APIs
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/operator/dashboard` | Operator | Assigned-work counts and chart data |
-| GET | `/api/operator/requests` | Operator | Only own assigned requests; search/filter/sort/page |
-| GET | `/api/operator/requests/:requestId` | Assigned Operator | Assigned request details |
-| PATCH | `/api/operator/requests/:requestId/schedule` | Assigned Operator | Save confirmed pickup date/time; status `SCHEDULED` |
-| PATCH | `/api/operator/requests/:requestId/collection` | Assigned Operator | Save actual category weights, collection date, optional proof/notes; status `COLLECTED` |
-| GET | `/api/operator/recycling` | Operator | List eligible assigned recycling work |
-| GET | `/api/operator/requests/:requestId/recycling` | Assigned Operator | Read recycling details |
-| PUT | `/api/operator/requests/:requestId/recycling` | Assigned Operator | Save per-category recyclable/non-recyclable weights, optional centre/notes |
-| PATCH | `/api/operator/requests/:requestId/complete` | Assigned Operator | Mark complete only when all categories processed |
+| GET | `/api/requests/assigned` | Operator | Only own assigned requests; search/filter/sort/page |
+| GET | `/api/requests/assigned/:requestId` | Assigned Operator | Assigned request details |
+| PATCH | `/api/requests/:requestId/schedule` | Assigned Operator | Save confirmed pickup date/time; status `SCHEDULED` |
+| PATCH | `/api/requests/:requestId/collection` | Assigned Operator | Save actual category weights, collection date, optional proof/notes; calculate final fee; status `AWAITING_PAYMENT` |
+| GET | `/api/recycling` | Operator | List assigned requests eligible for recycling (paid) |
+| GET | `/api/recycling/:requestId` | Assigned Operator | Read recycling details |
+| PUT | `/api/recycling/:requestId` | Assigned Operator | Save per-category recyclable/non-recyclable weights, optional centre/notes; marks submitted items `PROCESSED` |
+| PATCH | `/api/recycling/:requestId/complete` | Assigned Operator | Mark complete only when all categories processed and paid |
 | GET | `/api/dashboard/operator` | Operator | Alternative dashboard endpoint; choose one canonical path |
 
 Avoid implementing both `/api/operator/dashboard` and `/api/dashboard/operator` unless there is a clear compatibility reason. Choose one canonical route in the actual backend.
@@ -187,21 +190,20 @@ Avoid implementing both `/api/operator/dashboard` and `/api/dashboard/operator` 
 | GET | `/api/admin/categories/:categoryId` | Admin | Category details |
 | PATCH | `/api/admin/categories/:categoryId` | Admin | Update category/price/image/status |
 | DELETE | `/api/admin/categories/:categoryId` | Admin | Delete only unused category; otherwise deactivate |
-| GET | `/api/admin/operators` | Admin | Operator list and filters |
-| POST | `/api/admin/operators` | Admin | Create Operator account |
-| GET | `/api/admin/operators/:operatorId` | Admin | Operator details/statistics |
-| PATCH | `/api/admin/operators/:operatorId` | Admin | Update profile/activation |
-| DELETE | `/api/admin/operators/:operatorId` | Admin | Delete only if unused; otherwise deactivate |
+| GET | `/api/operators` | Admin | Operator list (role `operator` only) |
+| POST | `/api/operators` | Admin | Create Operator account (server assigns role `operator`) |
+| GET | `/api/operators/:operatorId` | Admin | Operator safe profile |
+| PATCH | `/api/operators/:operatorId` | Admin | Update permitted profile fields |
+| PATCH | `/api/operators/:operatorId/status` | Admin | Activate/deactivate via `{ isBlocked }` |
 | GET | `/api/admin/areas` | Admin | All service areas |
 | POST | `/api/admin/areas` | Admin | Create area |
 | GET | `/api/admin/areas/:areaId` | Admin | Area details |
 | PATCH | `/api/admin/areas/:areaId` | Admin | Update/activate/deactivate |
 | DELETE | `/api/admin/areas/:areaId` | Admin | Delete unused area |
-| GET | `/api/admin/requests` | Admin | All requests with advanced search/filter/sort/page |
-| GET | `/api/admin/requests/:requestId` | Admin | Request details |
-| PATCH | `/api/admin/requests/:requestId/approve` | Admin | Approve and assign active Operator |
-| PATCH | `/api/admin/requests/:requestId/reject` | Admin | Reject with mandatory reason |
-| PATCH | `/api/admin/requests/:requestId/assign` | Admin | Assign/reassign before collection starts |
+| GET | `/api/requests` | Admin | All requests with advanced search/filter/sort/page |
+| GET | `/api/requests/:requestId` | Admin | Request details |
+| PATCH | `/api/requests/:requestId/status` | Admin | Approve or reject a pending request |
+| PATCH | `/api/requests/:requestId/assign` | Admin | Assign/reassign an active Operator before collection starts |
 
 ### 7.7 Notifications
 | Method | Endpoint | Access | Purpose |
