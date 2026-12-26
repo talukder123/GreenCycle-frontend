@@ -197,6 +197,13 @@ export function isRequestStatus(value: unknown): value is RequestStatus {
   );
 }
 
+export function isPaymentStatus(value: unknown): value is PaymentStatus {
+  return (
+    typeof value === "string" &&
+    (PAYMENT_STATUSES as readonly string[]).includes(value)
+  );
+}
+
 function parseDateInput(
   value: string | Date | null | undefined
 ): Date | null {
