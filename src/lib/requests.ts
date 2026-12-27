@@ -78,12 +78,49 @@ export type AssignedOperatorSummary = {
   phone: string;
 };
 
+export type RequestCustomerSummary = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+};
+
+export type RequestPaymentSummary = {
+  paymentId: string;
+  provider: "stripe";
+  amountMinor: number;
+  currency: "BDT";
+  status: "PENDING" | "PAID" | "FAILED";
+  failureReason: string | null;
+  paymentIntentId: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+};
+
 export type RequestDetails = CollectionRequest & {
   assignedOperator: AssignedOperatorSummary | null;
+  customer?: RequestCustomerSummary | null;
+  payment?: RequestPaymentSummary | null;
+};
+
+export type AdminRequestDetails = RequestDetails & {
+  customer: RequestCustomerSummary | null;
 };
 
 export type RequestListResult = {
   items: CollectionRequest[];
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+export type AdminRequestListItem = CollectionRequest & {
+  customer: RequestCustomerSummary | null;
+};
+
+export type AdminRequestListResult = {
+  items: AdminRequestListItem[];
   page: number;
   limit: number;
   totalItems: number;

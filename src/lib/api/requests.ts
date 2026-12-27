@@ -1,5 +1,7 @@
 import { apiRequest } from "@/lib/api/client";
 import type {
+  AdminRequestDetails,
+  AdminRequestListResult,
   CollectionRequest,
   CreateRequestInput,
   PaymentStatus,
@@ -95,6 +97,65 @@ export const requestsApi = {
   getMy(params: RequestListParams = {}): Promise<RequestListResult> {
     return apiRequest<RequestListResult>(
       `/requests/my${buildRequestListQuery(params)}`
+    );
+  },
+
+  getAllAdmin(
+    params: RequestListParams = {}
+  ): Promise<AdminRequestListResult> {
+    return apiRequest<AdminRequestListResult>(
+      `/requests${buildRequestListQuery(params)}`
+    );
+  },
+
+  getAdminById(id: string): Promise<AdminRequestDetails> {
+    return apiRequest<AdminRequestDetails>(
+      `/requests/${encodeURIComponent(id)}`
+    );
+  },
+
+  approve(
+    id: string,
+    operatorId: string
+  ): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: "APPROVED",
+          operatorId,
+        }),
+      }
+    );
+  },
+
+  reject(
+    id: string,
+    rejectionReason: string
+  ): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: "REJECTED",
+          rejectionReason,
+        }),
+      }
+    );
+  },
+
+  assignOperator(
+    id: string,
+    operatorId: string
+  ): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/assign`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ operatorId }),
+      }
     );
   },
 
