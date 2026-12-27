@@ -127,6 +127,18 @@ export type AdminRequestListResult = {
   totalPages: number;
 };
 
+export type OperatorAssignedRequestItem = CollectionRequest & {
+  customer?: RequestCustomerSummary | null;
+};
+
+export type OperatorAssignedRequestListResult = {
+  items: OperatorAssignedRequestItem[];
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+};
+
 export type RequestItemInput = {
   categoryId: string;
   estimatedWeightKg: number;

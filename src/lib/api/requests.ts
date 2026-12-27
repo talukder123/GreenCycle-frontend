@@ -4,6 +4,7 @@ import type {
   AdminRequestListResult,
   CollectionRequest,
   CreateRequestInput,
+  OperatorAssignedRequestListResult,
   PaymentStatus,
   RequestDetails,
   RequestListResult,
@@ -97,6 +98,14 @@ export const requestsApi = {
   getMy(params: RequestListParams = {}): Promise<RequestListResult> {
     return apiRequest<RequestListResult>(
       `/requests/my${buildRequestListQuery(params)}`
+    );
+  },
+
+  getAssigned(
+    params: RequestListParams = {}
+  ): Promise<OperatorAssignedRequestListResult> {
+    return apiRequest<OperatorAssignedRequestListResult>(
+      `/requests/assigned${buildRequestListQuery(params)}`
     );
   },
 
