@@ -15,6 +15,7 @@ import {
 import {
   ClipboardList,
   Layers,
+  MapPin,
   Recycle,
   Tags,
   Wallet,
@@ -36,9 +37,11 @@ import {
   formatCompactCurrency,
   formatMonthLabel,
   type AdminDashboardCharts,
+  type AreaCollectionStatisticsPoint,
   type MonthlyCollectionRequestPoint,
   type MonthlyRevenuePoint,
   type RecycledVsNonRecycledWastePoint,
+  type RecyclingCentrePerformancePoint,
 } from "@/lib/admin-dashboard";
 import {
   formatCount,
@@ -330,6 +333,175 @@ function RecycledWasteChart({
   );
 }
 
+const tableHeadLabelClasses =
+  "font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/45";
+
+function AreaCollectionStatisticsTable({
+  points,
+}: {
+  points: AreaCollectionStatisticsPoint[];
+}) {
+  const rows = points
+    .map((point) => ({
+      areaId:
+        typeof point.areaId === "string" ? point.areaId : "",
+      areaName:
+        typeof point.areaName === "string" &&
+        point.areaName.trim().length > 0
+          ? point.areaName.trim()
+          : "Unknown Area",
+      totalRequests: Math.max(
+        0,
+        Math.trunc(
+          toSafeNonNegativeNumber(point.totalRequests)
+        )
+      ),
+      totalCollectedWeightKg: toSafeNonNegativeNumber(
+        point.totalCollectedWeightKg
+      ),
+    }))
+    .filter(
+      (row) =>
+        row.totalRequests > 0 ||
+        row.totalCollectedWeightKg > 0
+    )
+    .sort(
+      (left, right) =>
+        right.totalCollectedWeightKg -
+          left.totalCollectedWeightKg ||
+        right.totalRequests - left.totalRequests ||
+        left.areaName.localeCompare(right.areaName)
+    );
+
+  return (
+    <div>
+      <div
+        aria-hidden="true"
+        className="hidden grid-cols-[minmax(0,1fr)_140px_170px] gap-3 border-b border-border px-3 pb-2 sm:grid"
+      >
+        <span className={tableHeadLabelClasses}>Area</span>
+        <span
+          className={`${tableHeadLabelClasses} text-right`}
+        >
+          Requests
+        </span>
+        <span
+          className={`${tableHeadLabelClasses} text-right`}
+        >
+          Collected
+        </span>
+      </div>
+
+      <ul
+        aria-label="Area collection statistics"
+        className="divide-y divide-border"
+      >
+        {rows.map((row, index) => (
+          <li
+            key={`${row.areaId}-${index}`}
+            className="grid grid-cols-2 gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_140px_170px] sm:items-center sm:gap-3"
+          >
+            <p className="col-span-2 min-w-0 break-words font-heading text-sm font-semibold text-midnight sm:col-span-1">
+              {row.areaName}
+            </p>
+
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
+              <span className="font-sans text-[11px] text-ink/45 sm:hidden">
+                Requests
+              </span>
+              <span className="font-heading text-sm font-semibold text-midnight tabular-nums">
+                {formatCount(row.totalRequests)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
+              <span className="font-sans text-[11px] text-ink/45 sm:hidden">
+                Collected
+              </span>
+              <span className="font-heading text-sm font-semibold text-forest tabular-nums">
+                {formatWeightKg(row.totalCollectedWeightKg)}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function RecyclingCentrePerformanceTable({
+  points,
+}: {
+  points: RecyclingCentrePerformancePoint[];
+}) {
+  const rows = points
+    .map((point) => ({
+      recyclingCentre:
+        typeof point.recyclingCentre === "string"
+          ? point.recyclingCentre.trim()
+          : "",
+      processedWeightKg: toSafeNonNegativeNumber(
+        point.processedWeightKg
+      ),
+    }))
+    .filter(
+      (row) =>
+        row.recyclingCentre.length > 0 &&
+        row.processedWeightKg > 0
+    )
+    .sort(
+      (left, right) =>
+        right.processedWeightKg -
+          left.processedWeightKg ||
+        left.recyclingCentre.localeCompare(
+          right.recyclingCentre
+        )
+    );
+
+  return (
+    <div>
+      <div
+        aria-hidden="true"
+        className="hidden grid-cols-[minmax(0,1fr)_180px] gap-3 border-b border-border px-3 pb-2 sm:grid"
+      >
+        <span className={tableHeadLabelClasses}>
+          Recycling Centre
+        </span>
+        <span
+          className={`${tableHeadLabelClasses} text-right`}
+        >
+          Processed
+        </span>
+      </div>
+
+      <ul
+        aria-label="Recycling centre performance"
+        className="divide-y divide-border"
+      >
+        {rows.map((row, index) => (
+          <li
+            key={`${row.recyclingCentre}-${index}`}
+            className="grid grid-cols-2 gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-center sm:gap-3"
+          >
+            <p className="col-span-2 min-w-0 break-words font-heading text-sm font-semibold text-midnight sm:col-span-1">
+              {row.recyclingCentre}
+            </p>
+
+            <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
+              <span className="font-sans text-[11px] text-ink/45 sm:hidden">
+                Processed
+              </span>
+              <span className="font-heading text-sm font-semibold text-forest tabular-nums">
+                {formatWeightKg(row.processedWeightKg)}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function AdminDashboardCharts({
   isLoading,
   charts,
@@ -343,6 +515,10 @@ export function AdminDashboardCharts({
   const recycling = charts?.recycledVsNonRecycledWaste ?? [];
   const statusDistribution =
     charts?.collectionRequestStatusDistribution ?? [];
+  const areaStatistics =
+    charts?.areaCollectionStatistics ?? [];
+  const centrePerformance =
+    charts?.recyclingCentrePerformance ?? [];
 
   const hasMonthlyRequests = monthlyRequests.some(
     (point) => toSafeNonNegativeNumber(point.count) > 0
@@ -358,6 +534,15 @@ export function AdminDashboardCharts({
   );
   const hasStatusDistribution = statusDistribution.some(
     (point) => toSafeNonNegativeNumber(point.count) > 0
+  );
+  const hasAreaStatistics = areaStatistics.some(
+    (point) =>
+      toSafeNonNegativeNumber(point.totalRequests) > 0 ||
+      toSafeNonNegativeNumber(point.totalCollectedWeightKg) > 0
+  );
+  const hasCentrePerformance = centrePerformance.some(
+    (point) =>
+      toSafeNonNegativeNumber(point.processedWeightKg) > 0
   );
 
   return (
@@ -448,6 +633,46 @@ export function AdminDashboardCharts({
           />
         ) : null}
       </DashboardChartCard>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <DashboardChartCard
+          id="area-collection-statistics-heading"
+          title="Area-wise Collection Statistics"
+          description="Total collection requests and actual collected waste (kg) by pickup area."
+          isLoading={isLoading}
+          isEmpty={!isLoading && !hasAreaStatistics}
+          emptyIcon={MapPin}
+          emptyTitle="No area statistics yet"
+          emptyDescription="Area-wise collection statistics will appear here once collection requests exist."
+        >
+          {charts ? (
+            <AreaCollectionStatisticsTable
+              points={
+                charts.areaCollectionStatistics ?? []
+              }
+            />
+          ) : null}
+        </DashboardChartCard>
+
+        <DashboardChartCard
+          id="recycling-centre-performance-heading"
+          title="Recycling Centre Performance"
+          description="Total processed waste weight (kg) by recycling centre."
+          isLoading={isLoading}
+          isEmpty={!isLoading && !hasCentrePerformance}
+          emptyIcon={Recycle}
+          emptyTitle="No recycling centre data yet"
+          emptyDescription="Recycling centre performance will appear once processed recycling records include a recycling centre."
+        >
+          {charts ? (
+            <RecyclingCentrePerformanceTable
+              points={
+                charts.recyclingCentrePerformance ?? []
+              }
+            />
+          ) : null}
+        </DashboardChartCard>
+      </div>
     </div>
   );
 }
