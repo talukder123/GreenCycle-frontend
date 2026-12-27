@@ -12,15 +12,17 @@ import {
   inkGhostButtonClasses,
   smallOutlineButtonClasses,
 } from "@/components/dashboard/customer/request-pickup/form-styles";
+import { UploadProgress } from "@/components/uploads/UploadProgress";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
-  WASTE_IMAGE_MIME_TYPES,
-  type WasteImageUploadState,
-} from "@/lib/request-pickup";
+  IMAGE_ACCEPT_ATTRIBUTE,
+  IMAGE_FORMAT_LABEL,
+  type ImageUploadState,
+} from "@/lib/image-upload";
 
 type WasteImageUploadFieldProps = {
-  image: WasteImageUploadState;
+  image: ImageUploadState;
   error?: string;
   disabled?: boolean;
   id?: string;
@@ -75,7 +77,7 @@ export function WasteImageUploadField({
           </span>
         </Label>
         <span className="font-sans text-[11px] text-ink/45">
-          JPG, PNG, WEBP or GIF · up to 5 MB
+          {IMAGE_FORMAT_LABEL}
         </span>
       </div>
 
@@ -132,25 +134,10 @@ export function WasteImageUploadField({
               </p>
 
               {image.isUploading ? (
-                <div className="mt-3">
-                  <div className="flex items-center justify-between gap-2 font-sans text-xs font-medium text-ink/65">
-                    <span>Uploading image...</span>
-                    <span className="tabular-nums">{image.progress}%</span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={`Uploading ${label.toLowerCase()}`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={image.progress}
-                    className="mt-1.5 h-1.5 w-full overflow-hidden rounded-sm bg-slate-200"
-                  >
-                    <div
-                      className="h-full rounded-sm bg-forest motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none"
-                      style={{ width: `${image.progress}%` }}
-                    />
-                  </div>
-                </div>
+                <UploadProgress
+                  progress={image.progress}
+                  label={`Uploading ${label.toLowerCase()}`}
+                />
               ) : image.uploadedUrl ? (
                 <p className="mt-2 inline-flex items-center gap-1.5 font-sans text-xs font-medium text-forest">
                   <CheckCircle2
@@ -208,7 +195,7 @@ export function WasteImageUploadField({
           ref={fileInputRef}
           id={id}
           type="file"
-          accept={WASTE_IMAGE_MIME_TYPES.join(",")}
+          accept={IMAGE_ACCEPT_ATTRIBUTE}
           disabled={disabled}
           onChange={handleFileChange}
           className="sr-only"

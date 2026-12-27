@@ -1,0 +1,541 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  CircleAlert,
+  Plus,
+  PowerOff,
+  RefreshCw,
+  Search,
+  Warehouse,
+} from "lucide-react";
+import { RecyclingCenterFormDialog } from "@/components/admin/recycling-centers/RecyclingCenterFormDialog";
+import { RecyclingCenterListTable } from "@/components/admin/recycling-centers/RecyclingCenterListTable";
+import { RecyclingCenterStatusDialog } from "@/components/admin/recycling-centers/RecyclingCenterStatusDialog";
+import { recyclingCentersApi } from "@/lib/api/recycling-centers";
+import { getApiErrorMessage } from "@/lib/api/client";
+import type {
+  RecyclingCenter,
+  RecyclingCenterStatusFilter,
+} from "@/lib/recycling-centers";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const STATUS_FILTER_LABELS: Record<RecyclingCenterStatusFilter, string> = {
+  all: "All statuses",
+  active: "Active",
+  inactive: "Inactive",
+};
+
+const primaryActionClasses =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+
+function sortCentersByName(
+  centers: RecyclingCenter[]
+): RecyclingCenter[] {
+  return [...centers].sort((left, right) =>
+    left.name.localeCompare(right.name)
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  tone: "brand" | "active" | "inactive";
+}) {
+  const iconClasses =
+    tone === "active"
+      ? "bg-mint/40 text-deep-green"
+      : tone === "inactive"
+        ? "bg-surface text-ink/55"
+        : "bg-mint/25 text-forest";
+
+  return (
+    <div className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="font-heading text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
+            {label}
+          </p>
+          <p className="mt-2 font-heading text-3xl font-bold tracking-tight text-midnight tabular-nums">
+            {value}
+          </p>
+        </div>
+        <span
+          aria-hidden="true"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-md [&_svg]:size-5 ${iconClasses}`}
+        >
+          {icon}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function RecyclingCenterListLoading() {
+  return (
+    <>
+      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((item) => (
+          <div
+            key={item}
+            className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-14" />
+              </div>
+              <Skeleton className="size-10 rounded-md" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Skeleton className="h-10 flex-1 rounded-md" />
+          <Skeleton className="h-10 w-full rounded-md sm:w-44" />
+        </div>
+      </div>
+
+      <div className="mt-6 space-y-3 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
+        {[0, 1, 2, 3].map((item) => (
+          <div
+            key={item}
+            className="flex items-center gap-4 rounded-md border border-border p-3"
+          >
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-full max-w-md" />
+            </div>
+            <Skeleton className="hidden h-6 w-20 rounded-md sm:block" />
+            <Skeleton className="hidden h-8 w-24 rounded-md lg:block" />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function RecyclingCenterListError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="mt-6 rounded-lg border border-destructive/20 bg-white p-5 shadow-sm">
+      <Alert
+        variant="destructive"
+        className="rounded-md border-destructive/20 bg-destructive/5"
+      >
+        <CircleAlert />
+        <AlertTitle className="font-heading font-semibold">
+          Could not load recycling centers
+        </AlertTitle>
+        <AlertDescription>{message}</AlertDescription>
+      </Alert>
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onRetry}
+        className="mt-4 rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+      >
+        <RefreshCw className="size-4" aria-hidden="true" />
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+function RecyclingCenterEmptyState({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  action: ReactNode;
+}) {
+  return (
+    <Empty className="mt-6 rounded-lg! border border-dashed border-deep-green/25 bg-white py-12 shadow-sm">
+      <EmptyMedia
+        variant="icon"
+        className="rounded-md! bg-mint/30 text-forest"
+      >
+        {icon}
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle className="font-heading text-base font-bold text-midnight">
+          {title}
+        </EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>{action}</EmptyContent>
+    </Empty>
+  );
+}
+
+export function ManageRecyclingCenters() {
+  const [centers, setCenters] = useState<RecyclingCenter[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState<RecyclingCenterStatusFilter>("all");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingCenter, setEditingCenter] =
+    useState<RecyclingCenter | null>(null);
+  const [statusTarget, setStatusTarget] =
+    useState<RecyclingCenter | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    recyclingCentersApi
+      .getAll()
+      .then((items) => {
+        if (cancelled) return;
+        setCenters(items);
+        setLoadError(null);
+        setIsLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setLoadError(
+          getApiErrorMessage(
+            error,
+            "We could not load the recycling center list. Please try again."
+          )
+        );
+        setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const summary = useMemo(
+    () => ({
+      total: centers.length,
+      active: centers.filter((center) => center.isActive).length,
+      inactive: centers.filter((center) => !center.isActive).length,
+    }),
+    [centers]
+  );
+
+  const filteredCenters = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    return centers.filter((center) => {
+      const matchesSearch =
+        !query ||
+        center.name.toLowerCase().includes(query) ||
+        center.location.toLowerCase().includes(query) ||
+        center.description.toLowerCase().includes(query);
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "active"
+          ? center.isActive
+          : !center.isActive);
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [centers, searchTerm, statusFilter]);
+
+  const hasActiveFilters =
+    searchTerm.trim().length > 0 || statusFilter !== "all";
+
+  function handleRetry() {
+    setIsLoading(true);
+    setLoadError(null);
+    setReloadKey((current) => current + 1);
+  }
+
+  function clearFilters() {
+    setSearchTerm("");
+    setStatusFilter("all");
+  }
+
+  function handleCreated(center: RecyclingCenter) {
+    setCenters((current) => sortCentersByName([...current, center]));
+  }
+
+  function handleUpdated(center: RecyclingCenter) {
+    setCenters((current) =>
+      sortCentersByName(
+        current.map((item) =>
+          item._id === center._id ? center : item
+        )
+      )
+    );
+  }
+
+  function handleStatusUpdated(center: RecyclingCenter) {
+    setCenters((current) =>
+      current.map((item) =>
+        item._id === center._id ? center : item
+      )
+    );
+  }
+
+  return (
+    <div className="flex-1 bg-surface">
+      <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <Link
+              href="/admin/dashboard"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest underline-offset-4 hover:underline"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to Admin Dashboard
+            </Link>
+
+            <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight text-midnight">
+              Manage Recycling Centers
+            </h1>
+          </div>
+
+          <Button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className={`${primaryActionClasses} shrink-0 self-start sm:self-auto`}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add Center
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <RecyclingCenterListLoading />
+        ) : loadError ? (
+          <RecyclingCenterListError
+            message={loadError}
+            onRetry={handleRetry}
+          />
+        ) : (
+          <>
+            <div className="mt-8 grid gap-4 sm:grid-cols-3">
+              <SummaryCard
+                label="Total Recycling Centers"
+                value={summary.total}
+                icon={<Warehouse aria-hidden="true" />}
+                tone="brand"
+              />
+              <SummaryCard
+                label="Active Recycling Centers"
+                value={summary.active}
+                icon={<CheckCircle2 aria-hidden="true" />}
+                tone="active"
+              />
+              <SummaryCard
+                label="Inactive Recycling Centers"
+                value={summary.inactive}
+                icon={<PowerOff aria-hidden="true" />}
+                tone="inactive"
+              />
+            </div>
+
+            <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative min-w-0 flex-1">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    id="recycling-center-search"
+                    type="search"
+                    value={searchTerm}
+                    onChange={(event) =>
+                      setSearchTerm(event.target.value)
+                    }
+                    aria-label="Search recycling centers by name, location, or description"
+                    className="h-10 rounded-md! border-deep-green/15 bg-surface/70 pl-9 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 sm:inline">
+                    Status
+                  </span>
+                  <Select
+                    value={statusFilter}
+                    onValueChange={(value) => {
+                      setStatusFilter(
+                        value === "active" || value === "inactive"
+                          ? value
+                          : "all"
+                      );
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter recycling centers by status"
+                      className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                    >
+                      <SelectValue>
+                        {(value) =>
+                          STATUS_FILTER_LABELS[
+                            value as RecyclingCenterStatusFilter
+                          ] ?? "All statuses"
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="rounded-md!">
+                      <SelectItem value="all">
+                        All statuses
+                      </SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">
+                        Inactive
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink/55">
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-ink">
+                    {filteredCenters.length}
+                  </strong>{" "}
+                  of{" "}
+                  <strong className="font-semibold text-ink">
+                    {centers.length}
+                  </strong>
+                </span>
+
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="font-semibold text-forest underline-offset-4 hover:text-deep-green hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40"
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {centers.length === 0 ? (
+              <RecyclingCenterEmptyState
+                icon={<Warehouse aria-hidden="true" />}
+                title="No recycling centers yet"
+                description="Add the first recycling center so operators can select it when saving recycling records."
+                action={
+                  <Button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    className={primaryActionClasses}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Add Center
+                  </Button>
+                }
+              />
+            ) : filteredCenters.length === 0 ? (
+              <RecyclingCenterEmptyState
+                icon={<Search aria-hidden="true" />}
+                title="No matching recycling centers"
+                description="No recycling centers match your current search or status filter. Try a different search or clear the filters."
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <RecyclingCenterListTable
+                centers={filteredCenters}
+                onEdit={setEditingCenter}
+                onStatusChange={setStatusTarget}
+              />
+            )}
+          </>
+        )}
+      </section>
+
+      {createOpen ? (
+        <RecyclingCenterFormDialog
+          mode="create"
+          onOpenChange={(open) => {
+            if (!open) setCreateOpen(false);
+          }}
+          onSaved={handleCreated}
+        />
+      ) : null}
+
+      {editingCenter ? (
+        <RecyclingCenterFormDialog
+          key={editingCenter._id}
+          mode="edit"
+          center={editingCenter}
+          onOpenChange={(open) => {
+            if (!open) setEditingCenter(null);
+          }}
+          onSaved={handleUpdated}
+        />
+      ) : null}
+
+      {statusTarget ? (
+        <RecyclingCenterStatusDialog
+          key={statusTarget._id}
+          center={statusTarget}
+          onOpenChange={(open) => {
+            if (!open) setStatusTarget(null);
+          }}
+          onUpdated={handleStatusUpdated}
+        />
+      ) : null}
+    </div>
+  );
+}

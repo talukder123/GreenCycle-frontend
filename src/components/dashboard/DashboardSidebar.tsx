@@ -15,6 +15,7 @@ import {
   Truck,
   UserRound,
   UsersRound,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -93,6 +94,11 @@ const ROLE_NAVIGATION: Record<UserRole, DashboardRoleNavigation> = {
         href: "/operator/recycling",
         icon: Recycle,
       },
+      {
+        label: "My Profile",
+        href: "/operator/profile",
+        icon: UserRound,
+      },
     ],
   },
   admin: {
@@ -117,6 +123,11 @@ const ROLE_NAVIGATION: Record<UserRole, DashboardRoleNavigation> = {
         label: "Manage Collection Areas",
         href: "/admin/areas",
         icon: MapPin,
+      },
+      {
+        label: "Recycling Centers",
+        href: "/admin/recycling-centers",
+        icon: Warehouse,
       },
       {
         label: "Manage Collection Requests",

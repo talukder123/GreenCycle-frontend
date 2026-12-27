@@ -55,14 +55,6 @@ export const PICKUP_TIME_SLOTS = [
   "04:00 PM - 06:00 PM",
 ] as const;
 
-export const WASTE_IMAGE_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-] as const;
-
-export const WASTE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const MAX_REQUEST_DESCRIPTION_LENGTH = 2000;
 export const MAX_PICKUP_ADDRESS_LENGTH = 500;
 export const MAX_PICKUP_INSTRUCTIONS_LENGTH = 2000;
@@ -81,16 +73,6 @@ export type RequestPickupDraft = {
 
 export type RequestPickupFieldErrors = Partial<Record<string, string>>;
 
-export type WasteImageUploadState = {
-  file: File | null;
-  previewUrl: string | null;
-  fileName: string | null;
-  uploadedUrl: string | null;
-  isUploading: boolean;
-  progress: number;
-  error: string | null;
-};
-
 export function createInitialRequestPickupDraft(): RequestPickupDraft {
   return {
     selectedCategoryIds: [],
@@ -101,18 +83,6 @@ export function createInitialRequestPickupDraft(): RequestPickupDraft {
     preferredDate: "",
     preferredTimeSlot: "",
     instructions: "",
-  };
-}
-
-export function createInitialWasteImageState(): WasteImageUploadState {
-  return {
-    file: null,
-    previewUrl: null,
-    fileName: null,
-    uploadedUrl: null,
-    isUploading: false,
-    progress: 0,
-    error: null,
   };
 }
 
@@ -270,26 +240,6 @@ export function validatePickupInstructions(
 ): string | undefined {
   if (value.length > MAX_PICKUP_INSTRUCTIONS_LENGTH) {
     return `Pickup instructions must be ${MAX_PICKUP_INSTRUCTIONS_LENGTH} characters or fewer.`;
-  }
-
-  return undefined;
-}
-
-export function validateWasteImageFile(
-  file: File
-): string | undefined {
-  if (
-    !(WASTE_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)
-  ) {
-    return "Use a JPG, PNG, WEBP, or GIF image.";
-  }
-
-  if (file.size === 0) {
-    return "The selected image file is empty.";
-  }
-
-  if (file.size > WASTE_IMAGE_MAX_BYTES) {
-    return "Image must be 5 MB or smaller.";
   }
 
   return undefined;

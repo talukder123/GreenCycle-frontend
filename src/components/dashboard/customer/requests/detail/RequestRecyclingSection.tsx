@@ -22,7 +22,9 @@ function sumItemWeight(
   }, 0);
 }
 
-function formatOptionalWeight(value: number | null): string {
+function formatOptionalWeight(
+  value: number | null | undefined
+): string {
   return typeof value === "number" && Number.isFinite(value)
     ? formatWeightKg(value)
     : "—";
@@ -67,7 +69,6 @@ export function RequestRecyclingSection({
       (typeof item.nonRecyclableWeightKg === "number" &&
         Number.isFinite(item.nonRecyclableWeightKg)) ||
       item.processingStatus === "PROCESSED" ||
-      Boolean(item.recyclingCentre?.trim()) ||
       Boolean(item.processingNotes?.trim())
   );
   const totalRecyclable = sumItemWeight(
@@ -144,24 +145,26 @@ export function RequestRecyclingSection({
                 className="rounded-md border border-border bg-slate-50/40 p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="break-words font-heading text-sm font-semibold text-midnight">
-                      {item.categoryNameSnapshot?.trim() || "—"}
-                    </p>
-                    <p className="mt-1 font-sans text-xs text-ink/55">
-                      Actual weight:{" "}
-                      {formatOptionalWeight(item.actualWeightKg)}
-                    </p>
-                  </div>
+                  <p className="min-w-0 break-words font-heading text-sm font-semibold text-midnight">
+                    {item.categoryNameSnapshot?.trim() || "—"}
+                  </p>
                   <ProcessingStatusBadge
                     status={item.processingStatus}
                   />
                 </div>
 
-                <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <dt className={labelClasses}>
+                      Actual Collected
+                    </dt>
+                    <dd className="mt-1 font-sans text-sm text-ink/75 tabular-nums">
+                      {formatOptionalWeight(item.actualWeightKg)}
+                    </dd>
+                  </div>
                   <div>
                     <dt className={labelClasses}>Recyclable</dt>
-                    <dd className="mt-1 font-sans text-sm text-ink/75">
+                    <dd className="mt-1 font-sans text-sm text-ink/75 tabular-nums">
                       {formatOptionalWeight(item.recyclableWeightKg)}
                     </dd>
                   </div>
@@ -169,21 +172,13 @@ export function RequestRecyclingSection({
                     <dt className={labelClasses}>
                       Non-Recyclable
                     </dt>
-                    <dd className="mt-1 font-sans text-sm text-ink/75">
+                    <dd className="mt-1 font-sans text-sm text-ink/75 tabular-nums">
                       {formatOptionalWeight(
                         item.nonRecyclableWeightKg
                       )}
                     </dd>
                   </div>
-                  <div>
-                    <dt className={labelClasses}>
-                      Recycling Centre
-                    </dt>
-                    <dd className="mt-1 break-words font-sans text-sm text-ink/75">
-                      {item.recyclingCentre?.trim() || "—"}
-                    </dd>
-                  </div>
-                  <div>
+                  <div className="sm:col-span-3">
                     <dt className={labelClasses}>
                       Processing Notes
                     </dt>

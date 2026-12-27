@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCustomerProfile } from "@/hooks/use-customer-profile";
+import { useUserProfile } from "@/hooks/use-user-profile";
 import { useSession } from "@/lib/auth-client";
 import type { UserProfile } from "@/lib/profile";
 
@@ -80,9 +80,13 @@ function ProfileLoadingSkeleton() {
   );
 }
 
-export function CustomerProfileView() {
+export function UserProfileView({
+  roleLabel,
+}: {
+  roleLabel: string;
+}) {
   const { profile, setProfile, isLoading, error, retry } =
-    useCustomerProfile();
+    useUserProfile();
   const { refetch } = useSession();
   const router = useRouter();
 
@@ -128,7 +132,7 @@ export function CustomerProfileView() {
 
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start">
-      <ProfileSummaryCard profile={profile} />
+      <ProfileSummaryCard profile={profile} roleLabel={roleLabel} />
       <ProfileForm
         key={`${profile.id}:${profile.updatedAt ?? ""}`}
         profile={profile}

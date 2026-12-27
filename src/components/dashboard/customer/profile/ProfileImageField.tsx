@@ -9,12 +9,14 @@ import {
   X,
 } from "lucide-react";
 import { ProfileAvatar } from "@/components/dashboard/customer/profile/ProfileAvatar";
+import { UploadProgress } from "@/components/uploads/UploadProgress";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
-  PROFILE_IMAGE_MIME_TYPES,
-  type ProfileImageUploadState,
-} from "@/lib/profile";
+  IMAGE_ACCEPT_ATTRIBUTE,
+  IMAGE_FORMAT_LABEL,
+  type ImageUploadState,
+} from "@/lib/image-upload";
 
 const smallButtonClasses =
   "h-10 rounded-md border-forest/25 bg-white px-3 font-heading text-xs font-semibold text-deep-green hover:border-forest/50 hover:bg-mint/30 disabled:opacity-60";
@@ -25,7 +27,7 @@ const ghostButtonClasses =
 type ProfileImageFieldProps = {
   name: string;
   image: string | null;
-  upload: ProfileImageUploadState;
+  upload: ImageUploadState;
   error?: string;
   disabled?: boolean;
   onSelectFile: (file: File) => void;
@@ -46,9 +48,12 @@ export function ProfileImageField({
   onRemovePhoto,
 }: ProfileImageFieldProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const previewSrc = upload.previewUrl ?? image;
+  const previewSrc =
+    upload.previewUrl ?? upload.uploadedUrl ?? image;
   const displayError = error ?? upload.error;
-  const hasPendingUpload = upload.file !== null;
+  const isUnfinishedUpload =
+    upload.file !== null && !upload.uploadedUrl;
+  const hasEffectiveImage = Boolean(upload.uploadedUrl ?? image);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -73,7 +78,7 @@ export function ProfileImageField({
           </span>
         </Label>
         <span className="font-sans text-[11px] text-ink/45">
-          JPG, PNG, WEBP or GIF · up to 5 MB
+          {IMAGE_FORMAT_LABEL}
         </span>
       </div>
 
@@ -87,32 +92,15 @@ export function ProfileImageField({
 
           <div className="min-w-0 flex-1">
             {upload.isUploading ? (
-              <div>
-                <div className="flex items-center justify-between gap-2 font-sans text-xs font-medium text-ink/65">
-                  <span>Uploading image...</span>
-                  <span className="tabular-nums">
-                    {upload.progress}%
-                  </span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label="Uploading profile image"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={upload.progress}
-                  className="mt-1.5 h-1.5 w-full overflow-hidden rounded-sm bg-slate-200"
-                >
-                  <div
-                    className="h-full rounded-sm bg-forest motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none"
-                    style={{ width: `${upload.progress}%` }}
-                  />
-                </div>
-              </div>
-            ) : hasPendingUpload && upload.error ? (
+              <UploadProgress
+                progress={upload.progress}
+                label="Uploading profile image"
+              />
+            ) : isUnfinishedUpload && upload.error ? (
               <p className="font-sans text-xs font-medium text-destructive">
                 Image upload failed. Retry or cancel the selection.
               </p>
-            ) : image ? (
+            ) : hasEffectiveImage ? (
               <p className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-forest">
                 <CheckCircle2
                   className="size-3.5"
@@ -128,7 +116,7 @@ export function ProfileImageField({
             )}
 
             <div className="mt-3 flex flex-wrap gap-2">
-              {hasPendingUpload ? (
+              {isUnfinishedUpload ? (
                 <>
                   <Button
                     type="button"
@@ -160,7 +148,7 @@ export function ProfileImageField({
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={disabled}
+                    disabled={disabled || upload.isUploading}
                     onClick={onCancelUpload}
                     className={ghostButtonClasses}
                   >
@@ -178,10 +166,10 @@ export function ProfileImageField({
                     className={smallButtonClasses}
                   >
                     <Upload className="size-4" aria-hidden="true" />
-                    {image ? "Replace photo" : "Upload photo"}
+                    {hasEffectiveImage ? "Replace photo" : "Upload photo"}
                   </Button>
 
-                  {image ? (
+                  {hasEffectiveImage ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -203,7 +191,7 @@ export function ProfileImageField({
           ref={fileInputRef}
           id="profile-image"
           type="file"
-          accept={PROFILE_IMAGE_MIME_TYPES.join(",")}
+          accept={IMAGE_ACCEPT_ATTRIBUTE}
           disabled={disabled}
           onChange={handleFileChange}
           className="sr-only"

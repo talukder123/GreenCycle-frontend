@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   CircleAlert,
   ClipboardCheck,
@@ -34,16 +34,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useImageUpload } from "@/hooks/use-image-upload";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { requestsApi } from "@/lib/api/requests";
-import { uploadsApi } from "@/lib/api/uploads";
 import { formatPricePerKg } from "@/lib/categories";
-import {
-  createInitialWasteImageState,
-  getTodayDateInputValue,
-  validateWasteImageFile,
-  type WasteImageUploadState,
-} from "@/lib/request-pickup";
+import { getTodayDateInputValue } from "@/lib/request-pickup";
 import {
   REQUEST_STATUS_META,
   formatCurrency,
@@ -128,9 +123,6 @@ export function OperatorCollectionFormCard({
     getTodayDateInputValue
   );
   const [notes, setNotes] = useState("");
-  const [image, setImage] = useState<WasteImageUploadState>(
-    createInitialWasteImageState
-  );
   const [errors, setErrors] = useState<CollectionFormErrors>({
     weights: {},
   });
@@ -140,66 +132,26 @@ export function OperatorCollectionFormCard({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const submitLockRef = useRef(false);
-  const uploadRequestRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    return () => {
-      uploadRequestRef.current += 1;
-
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-    };
-  }, []);
-
-  async function runImageUpload(file: File, requestId: number) {
-    try {
-      const uploaded = await uploadsApi.uploadImage(file, {
-        onProgress: (progress) => {
-          if (uploadRequestRef.current !== requestId) {
-            return;
-          }
-
-          setImage((current) => ({
-            ...current,
-            progress,
-          }));
-        },
-      });
-
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      setImage((current) => ({
-        ...current,
-        uploadedUrl: uploaded.url,
-        isUploading: false,
-        progress: 100,
-        error: null,
-      }));
+  const {
+    state: image,
+    selectFile: selectImageFile,
+    retryUpload: retryImageUpload,
+    clearSelection: clearImageSelection,
+  } = useImageUpload({
+    onUploaded: () =>
       setErrors((current) => ({
         ...current,
         proofImage: undefined,
         form: undefined,
-      }));
-    } catch (uploadError) {
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      setImage((current) => ({
+      })),
+    onUploadError: () =>
+      setErrors((current) => ({
         ...current,
-        isUploading: false,
-        error: getApiErrorMessage(
-          uploadError,
-          "Could not upload the image. Please try again."
-        ),
-      }));
-    }
-  }
+        proofImage: undefined,
+        form: undefined,
+      })),
+  });
 
   function handleSelectImage(file: File) {
     setErrors((current) => ({
@@ -207,38 +159,7 @@ export function OperatorCollectionFormCard({
       proofImage: undefined,
       form: undefined,
     }));
-
-    const validationError = validateWasteImageFile(file);
-
-    if (validationError) {
-      setImage((current) => ({
-        ...current,
-        error: validationError,
-      }));
-      return;
-    }
-
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    previewUrlRef.current = previewUrl;
-
-    setImage({
-      file,
-      previewUrl,
-      fileName: file.name,
-      uploadedUrl: null,
-      isUploading: true,
-      progress: 0,
-      error: null,
-    });
-
-    void runImageUpload(file, requestId);
+    selectImageFile(file);
   }
 
   function handleRetryImage() {
@@ -246,39 +167,21 @@ export function OperatorCollectionFormCard({
       return;
     }
 
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    setImage((current) => ({
-      ...current,
-      isUploading: true,
-      progress: 0,
-      uploadedUrl: null,
-      error: null,
-    }));
     setErrors((current) => ({
       ...current,
       proofImage: undefined,
       form: undefined,
     }));
-
-    void runImageUpload(image.file, requestId);
+    retryImageUpload();
   }
 
   function handleRemoveImage() {
-    uploadRequestRef.current += 1;
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-
-    setImage(createInitialWasteImageState());
     setErrors((current) => ({
       ...current,
       proofImage: undefined,
       form: undefined,
     }));
+    clearImageSelection();
   }
 
   function buildValidation(): {

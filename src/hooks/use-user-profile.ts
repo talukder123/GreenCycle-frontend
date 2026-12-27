@@ -5,7 +5,7 @@ import { getApiErrorMessage } from "@/lib/api/client";
 import { usersApi } from "@/lib/api/users";
 import type { UserProfile } from "@/lib/profile";
 
-export function useCustomerProfile() {
+export function useUserProfile() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

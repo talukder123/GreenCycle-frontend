@@ -28,15 +28,14 @@ import {
   useActiveAreas,
   useActiveCategories,
 } from "@/hooks/use-request-pickup-resources";
+import { useImageUpload } from "@/hooks/use-image-upload";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { requestsApi } from "@/lib/api/requests";
-import { uploadsApi } from "@/lib/api/uploads";
 import {
   WIZARD_STEPS,
   buildCreateRequestInput,
   buildRequestEstimate,
   createInitialRequestPickupDraft,
-  createInitialWasteImageState,
   getSelectedCategories,
   getWeightFieldKey,
   parseEstimatedWeightInput,
@@ -46,10 +45,8 @@ import {
   validatePreferredPickupDate,
   validatePreferredTimeSlot,
   validateRequestDescription,
-  validateWasteImageFile,
   type RequestPickupDraft,
   type RequestPickupFieldErrors,
-  type WasteImageUploadState,
   type WizardStep,
 } from "@/lib/request-pickup";
 import type {
@@ -80,8 +77,6 @@ export function RequestPickupWizard() {
     createInitialRequestPickupDraft
   );
   const [errors, setErrors] = useState<RequestPickupFieldErrors>({});
-  const [wasteImage, setWasteImage] =
-    useState<WasteImageUploadState>(createInitialWasteImageState);
   const [confirmed, setConfirmed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -89,9 +84,17 @@ export function RequestPickupWizard() {
     useState<CollectionRequest | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const uploadRequestRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
   const wizardRef = useRef<HTMLFormElement>(null);
+
+  const {
+    state: wasteImage,
+    selectFile: selectWasteImageFile,
+    retryUpload: retryWasteImageUpload,
+    clearSelection: clearWasteImageSelection,
+  } = useImageUpload({
+    onUploaded: () => clearError("wasteImage"),
+    onUploadError: () => clearError("wasteImage"),
+  });
 
   const selectedCategories = getSelectedCategories(
     categories,
@@ -111,16 +114,6 @@ export function RequestPickupWizard() {
     categories.length > 0;
   const canContinueFromStep3 =
     !areasLoading && !areasError && areas.length > 0;
-
-  useEffect(() => {
-    return () => {
-      uploadRequestRef.current += 1;
-
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (step === 1) {
@@ -226,87 +219,9 @@ export function RequestPickupWizard() {
     }
   }
 
-  async function runWasteImageUpload(
-    file: File,
-    requestId: number
-  ) {
-    try {
-      const uploaded = await uploadsApi.uploadImage(file, {
-        onProgress: (progress) => {
-          if (uploadRequestRef.current !== requestId) {
-            return;
-          }
-
-          setWasteImage((current) => ({
-            ...current,
-            progress,
-          }));
-        },
-      });
-
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      clearError("wasteImage");
-      setWasteImage((current) => ({
-        ...current,
-        uploadedUrl: uploaded.url,
-        isUploading: false,
-        progress: 100,
-        error: null,
-      }));
-    } catch (error) {
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      clearError("wasteImage");
-      setWasteImage((current) => ({
-        ...current,
-        isUploading: false,
-        error: getApiErrorMessage(
-          error,
-          "Could not upload the image. Please try again."
-        ),
-      }));
-    }
-  }
-
   function handleSelectImage(file: File) {
     clearError("wasteImage");
-
-    const validationError = validateWasteImageFile(file);
-
-    if (validationError) {
-      setWasteImage((current) => ({
-        ...current,
-        error: validationError,
-      }));
-      return;
-    }
-
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-
-    const previewUrl = URL.createObjectURL(file);
-    previewUrlRef.current = previewUrl;
-
-    setWasteImage({
-      file,
-      previewUrl,
-      fileName: file.name,
-      uploadedUrl: null,
-      isUploading: true,
-      progress: 0,
-      error: null,
-    });
-
-    void runWasteImageUpload(file, requestId);
+    selectWasteImageFile(file);
   }
 
   function handleRetryImage() {
@@ -314,31 +229,13 @@ export function RequestPickupWizard() {
       return;
     }
 
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    setWasteImage((current) => ({
-      ...current,
-      isUploading: true,
-      progress: 0,
-      uploadedUrl: null,
-      error: null,
-    }));
     clearError("wasteImage");
-
-    void runWasteImageUpload(wasteImage.file, requestId);
+    retryWasteImageUpload();
   }
 
   function handleRemoveImage() {
-    uploadRequestRef.current += 1;
-
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-
-    setWasteImage(createInitialWasteImageState());
     clearError("wasteImage");
+    clearWasteImageSelection();
   }
 
   function getCategoryStepErrors(): RequestPickupFieldErrors {
@@ -402,6 +299,7 @@ export function RequestPickupWizard() {
         "Please wait for the waste image upload to finish before continuing.";
     } else if (wasteImage.file && !wasteImage.uploadedUrl) {
       nextErrors.wasteImage =
+        wasteImage.error ??
         "The waste image could not be uploaded. Retry the upload or remove the image before continuing.";
     }
 

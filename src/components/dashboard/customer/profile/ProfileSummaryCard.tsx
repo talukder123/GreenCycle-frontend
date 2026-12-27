@@ -12,8 +12,10 @@ const labelClasses =
 
 export function ProfileSummaryCard({
   profile,
+  roleLabel = "Customer",
 }: {
   profile: UserProfile;
+  roleLabel?: string;
 }) {
   return (
     <section
@@ -30,13 +32,13 @@ export function ProfileSummaryCard({
           id="profile-summary-heading"
           className="mt-4 font-heading text-xl font-bold tracking-tight text-midnight"
         >
-          {profile.name || "Customer"}
+          {profile.name || roleLabel}
         </h2>
 
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-forest/20 bg-mint/30 px-2 py-1 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-deep-green">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
-            Customer
+            {roleLabel}
           </span>
           <span
             className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] ${

@@ -443,6 +443,12 @@ function RecyclingCentrePerformanceTable({
       processedWeightKg: toSafeNonNegativeNumber(
         point.processedWeightKg
       ),
+      processedRequests: Math.max(
+        0,
+        Math.trunc(
+          toSafeNonNegativeNumber(point.processedRequests)
+        )
+      ),
     }))
     .filter(
       (row) =>
@@ -462,7 +468,7 @@ function RecyclingCentrePerformanceTable({
     <div>
       <div
         aria-hidden="true"
-        className="hidden grid-cols-[minmax(0,1fr)_180px] gap-3 border-b border-border px-3 pb-2 sm:grid"
+        className="hidden grid-cols-[minmax(0,1fr)_170px_150px] gap-3 border-b border-border px-3 pb-2 sm:grid"
       >
         <span className={tableHeadLabelClasses}>
           Recycling Centre
@@ -470,7 +476,12 @@ function RecyclingCentrePerformanceTable({
         <span
           className={`${tableHeadLabelClasses} text-right`}
         >
-          Processed
+          Processed Waste (kg)
+        </span>
+        <span
+          className={`${tableHeadLabelClasses} text-right`}
+        >
+          Processed Requests
         </span>
       </div>
 
@@ -481,18 +492,27 @@ function RecyclingCentrePerformanceTable({
         {rows.map((row, index) => (
           <li
             key={`${row.recyclingCentre}-${index}`}
-            className="grid grid-cols-2 gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_180px] sm:items-center sm:gap-3"
+            className="grid grid-cols-2 gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_170px_150px] sm:items-center sm:gap-3"
           >
             <p className="col-span-2 min-w-0 break-words font-heading text-sm font-semibold text-midnight sm:col-span-1">
               {row.recyclingCentre}
             </p>
 
-            <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
               <span className="font-sans text-[11px] text-ink/45 sm:hidden">
-                Processed
+                Processed Waste (kg)
               </span>
               <span className="font-heading text-sm font-semibold text-forest tabular-nums">
                 {formatWeightKg(row.processedWeightKg)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
+              <span className="font-sans text-[11px] text-ink/45 sm:hidden">
+                Processed Requests
+              </span>
+              <span className="font-heading text-sm font-semibold text-midnight tabular-nums">
+                {formatCount(row.processedRequests)}
               </span>
             </div>
           </li>
@@ -657,7 +677,7 @@ export function AdminDashboardCharts({
         <DashboardChartCard
           id="recycling-centre-performance-heading"
           title="Recycling Centre Performance"
-          description="Total processed waste weight (kg) by recycling centre."
+          description="Total processed waste weight (kg) and processed request count by recycling centre."
           isLoading={isLoading}
           isEmpty={!isLoading && !hasCentrePerformance}
           emptyIcon={Recycle}

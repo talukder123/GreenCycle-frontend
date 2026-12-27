@@ -29,7 +29,7 @@ export function ProfileAvatar({
       {canRenderImage && src ? (
         <Image
           src={src}
-          alt={`${name || "Customer"} profile photo`}
+          alt={`${name || "User"} profile photo`}
           fill
           unoptimized
           sizes="96px"

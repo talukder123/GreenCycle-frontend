@@ -11,11 +11,11 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Area } from "@/lib/areas";
 import { formatPricePerKg } from "@/lib/categories";
+import type { ImageUploadState } from "@/lib/image-upload";
 import {
   getAreaById,
   type RequestEstimate,
   type RequestPickupFieldErrors,
-  type WasteImageUploadState,
   type WizardStep,
 } from "@/lib/request-pickup";
 import {
@@ -46,7 +46,7 @@ type ReviewSubmitStepProps = {
   preferredTimeSlot: string;
   instructions: string;
   areas: Area[];
-  wasteImage: WasteImageUploadState;
+  wasteImage: ImageUploadState;
   confirmed: boolean;
   errors: RequestPickupFieldErrors;
   submitError: string | null;

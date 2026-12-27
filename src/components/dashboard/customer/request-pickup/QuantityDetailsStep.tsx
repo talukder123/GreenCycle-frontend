@@ -7,13 +7,13 @@ import { inputClasses, textareaClasses } from "@/components/dashboard/customer/r
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPricePerKg, type Category } from "@/lib/categories";
+import type { ImageUploadState } from "@/lib/image-upload";
 import {
   MAX_REQUEST_DESCRIPTION_LENGTH,
   getWeightFieldKey,
   parseEstimatedWeightInput,
   type RequestEstimate,
   type RequestPickupFieldErrors,
-  type WasteImageUploadState,
 } from "@/lib/request-pickup";
 import {
   formatCurrency,
@@ -26,7 +26,7 @@ type QuantityDetailsStepProps = {
   description: string;
   errors: RequestPickupFieldErrors;
   estimate: RequestEstimate;
-  wasteImage: WasteImageUploadState;
+  wasteImage: ImageUploadState;
   onWeightChange: (categoryId: string, value: string) => void;
   onDescriptionChange: (value: string) => void;
   onSelectImage: (file: File) => void;

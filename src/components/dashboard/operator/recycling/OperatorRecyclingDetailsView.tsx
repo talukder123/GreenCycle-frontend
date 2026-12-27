@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/dashboard/customer/request-pickup/FormField";
 import {
   inputClasses,
+  selectTriggerClasses,
   textareaClasses,
 } from "@/components/dashboard/customer/request-pickup/form-styles";
 import { PaymentStatusBadge } from "@/components/requests/PaymentStatusBadge";
@@ -47,14 +48,21 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useOperatorRecyclingDetails } from "@/hooks/use-operator-recycling-details";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { recyclingApi } from "@/lib/api/recycling";
+import { recyclingCentersApi } from "@/lib/api/recycling-centers";
 import {
   MAX_PROCESSING_NOTES_LENGTH,
-  MAX_RECYCLING_CENTRE_LENGTH,
   getProcessingStatusMeta,
   getRecyclingProgress,
   hasValidActualWeight,
@@ -64,6 +72,7 @@ import {
   type RecyclingItemInput,
   type RecyclingRequest,
 } from "@/lib/recycling";
+import type { RecyclingCenter } from "@/lib/recycling-centers";
 import {
   formatDate,
   formatDateTime,
@@ -86,14 +95,13 @@ const primaryActionClasses =
 type ItemDraft = {
   recyclableWeightKg: string;
   nonRecyclableWeightKg: string;
-  recyclingCentre: string;
+  recyclingCenterId: string;
   processingNotes: string;
 };
 
 type ItemFieldErrors = {
   recyclableWeightKg?: string;
   nonRecyclableWeightKg?: string;
-  recyclingCentre?: string;
   processingNotes?: string;
   actualWeight?: string;
   weightSum?: string;
@@ -107,9 +115,55 @@ type FormErrors = {
 const EMPTY_DRAFT: ItemDraft = {
   recyclableWeightKg: "",
   nonRecyclableWeightKg: "",
-  recyclingCentre: "",
+  recyclingCenterId: "",
   processingNotes: "",
 };
+
+const NO_CENTER_VALUE = "none";
+
+function getCenterName(
+  centerId: string | null | undefined,
+  centers: RecyclingCenter[]
+): string | null {
+  if (typeof centerId !== "string" || centerId.length === 0) {
+    return null;
+  }
+
+  const center = centers.find((item) => item._id === centerId);
+  return center ? center.name : null;
+}
+
+function getSelectedCenterLabel(
+  value: unknown,
+  centers: RecyclingCenter[],
+  fallbackName?: string | null
+): string {
+  if (typeof value !== "string" || value === NO_CENTER_VALUE) {
+    return "No center";
+  }
+
+  const centerName = getCenterName(value, centers);
+
+  if (centerName) {
+    return centerName;
+  }
+
+  const fallback = fallbackName?.trim();
+  return fallback && fallback.length > 0 ? fallback : "No center";
+}
+
+function getSavedCenterName(
+  item: RequestItem,
+  centers: RecyclingCenter[]
+): string {
+  const snapshot = item.recyclingCentre?.trim();
+
+  if (snapshot) {
+    return snapshot;
+  }
+
+  return getCenterName(item.recyclingCenterId, centers) ?? "—";
+}
 
 function buildInitialDrafts(
   items: RequestItem[]
@@ -128,7 +182,10 @@ function buildInitialDrafts(
           Number.isFinite(item.nonRecyclableWeightKg)
             ? String(item.nonRecyclableWeightKg)
             : "",
-        recyclingCentre: item.recyclingCentre ?? "",
+        recyclingCenterId:
+          typeof item.recyclingCenterId === "string"
+            ? item.recyclingCenterId
+            : "",
         processingNotes: item.processingNotes ?? "",
       },
     ])
@@ -245,12 +302,7 @@ function buildValidation(
       errors.nonRecyclableWeightKg = nonRecyclable.error;
     }
 
-    const centre = draft.recyclingCentre.trim();
     const notes = draft.processingNotes.trim();
-
-    if (centre.length > MAX_RECYCLING_CENTRE_LENGTH) {
-      errors.recyclingCentre = `Recycling centre must be ${MAX_RECYCLING_CENTRE_LENGTH} characters or fewer.`;
-    }
 
     if (notes.length > MAX_PROCESSING_NOTES_LENGTH) {
       errors.processingNotes = `Processing notes must be ${MAX_PROCESSING_NOTES_LENGTH} characters or fewer.`;
@@ -283,7 +335,10 @@ function buildValidation(
       nonRecyclableWeightKg: nonRecyclable.ok
         ? nonRecyclable.weightKg
         : 0,
-      recyclingCentre: centre.length > 0 ? centre : null,
+      recyclingCenterId:
+        draft.recyclingCenterId.trim().length > 0
+          ? draft.recyclingCenterId.trim()
+          : null,
       processingNotes: notes.length > 0 ? notes : null,
     });
   }
@@ -296,12 +351,20 @@ function RecyclingItemCard({
   editable,
   draft,
   errors,
+  centers,
+  centersLoading,
+  centersError,
+  onRetryCenters,
   onDraftChange,
 }: {
   item: RequestItem;
   editable: boolean;
   draft: ItemDraft;
   errors?: ItemFieldErrors;
+  centers: RecyclingCenter[];
+  centersLoading: boolean;
+  centersError: string | null;
+  onRetryCenters: () => void;
   onDraftChange: (
     categoryId: string,
     patch: Partial<ItemDraft>
@@ -477,31 +540,84 @@ function RecyclingItemCard({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
-              id={`recycling-centre-${item.categoryId}`}
-              label="Recycling Centre"
+              id={`recycling-center-${item.categoryId}`}
+              label="Recycling Center"
               optional
-              error={errors?.recyclingCentre}
             >
-              <Input
-                id={`recycling-centre-${item.categoryId}`}
-                name={`recyclingCentre-${item.categoryId}`}
-                type="text"
-                autoComplete="off"
-                maxLength={MAX_RECYCLING_CENTRE_LENGTH}
-                value={draft.recyclingCentre}
-                onChange={(event) =>
-                  onDraftChange(item.categoryId, {
-                    recyclingCentre: event.target.value,
-                  })
-                }
-                aria-invalid={Boolean(errors?.recyclingCentre)}
-                aria-describedby={
-                  errors?.recyclingCentre
-                    ? `recycling-centre-${item.categoryId}-error`
-                    : undefined
-                }
-                className={inputClasses}
-              />
+              {centersLoading ? (
+                <div
+                  role="status"
+                  className="flex h-11 items-center gap-2 rounded-md border border-deep-green/15 bg-surface/70 px-3 font-sans text-sm text-ink/55"
+                >
+                  <LoaderCircle
+                    className="size-4 shrink-0 motion-safe:animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  Loading recycling centers...
+                </div>
+              ) : centersError ? (
+                <div className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-1.5 font-sans text-xs text-destructive">
+                  <span className="min-w-0 break-words">
+                    {centersError}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onRetryCenters}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-destructive/30 bg-white px-2 font-heading text-[11px] font-semibold text-destructive transition-colors duration-200 hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none"
+                  >
+                    <RefreshCw
+                      className="size-3.5"
+                      aria-hidden="true"
+                    />
+                    Retry
+                  </button>
+                </div>
+              ) : centers.length === 0 ? (
+                <div className="flex h-11 items-center rounded-md border border-dashed border-deep-green/20 bg-slate-50 px-3 font-sans text-xs text-ink/55">
+                  No active recycling centers
+                </div>
+              ) : (
+                <Select
+                  value={draft.recyclingCenterId || NO_CENTER_VALUE}
+                  onValueChange={(value) =>
+                    onDraftChange(item.categoryId, {
+                      recyclingCenterId:
+                        typeof value === "string" &&
+                        value !== NO_CENTER_VALUE
+                          ? value
+                          : "",
+                    })
+                  }
+                >
+                  <SelectTrigger
+                    id={`recycling-center-${item.categoryId}`}
+                    className={selectTriggerClasses}
+                  >
+                    <SelectValue>
+                      {(value: unknown) =>
+                        getSelectedCenterLabel(
+                          value,
+                          centers,
+                          item.recyclingCentre
+                        )
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="rounded-md!">
+                    <SelectItem value={NO_CENTER_VALUE}>
+                      No center
+                    </SelectItem>
+                    {centers.map((center) => (
+                      <SelectItem
+                        key={center._id}
+                        value={center._id}
+                      >
+                        {center.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </FormField>
 
             <FormField
@@ -548,9 +664,9 @@ function RecyclingItemCard({
             </dd>
           </div>
           <div>
-            <dt className={labelClasses}>Recycling Centre</dt>
+            <dt className={labelClasses}>Recycling Center</dt>
             <dd className="mt-1 break-words font-sans text-sm text-ink/75">
-              {item.recyclingCentre?.trim() || "—"}
+              {getSavedCenterName(item, centers)}
             </dd>
           </div>
           <div>
@@ -623,6 +739,12 @@ export function OperatorRecyclingDetailsView({
   const [completeError, setCompleteError] = useState<
     string | null
   >(null);
+  const [centers, setCenters] = useState<RecyclingCenter[]>([]);
+  const [centersLoading, setCentersLoading] = useState(true);
+  const [centersError, setCentersError] = useState<string | null>(
+    null
+  );
+  const [centersReloadKey, setCentersReloadKey] = useState(0);
 
   const initializedRequestIdRef = useRef<string | null>(null);
   const saveLockRef = useRef(false);
@@ -641,6 +763,39 @@ export function OperatorRecyclingDetailsView({
     setDrafts(buildInitialDrafts(request.items));
   }, [request]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    recyclingCentersApi
+      .getActive()
+      .then((items) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCenters(items);
+        setCentersError(null);
+        setCentersLoading(false);
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) {
+          return;
+        }
+
+        setCentersError(
+          getApiErrorMessage(
+            loadError,
+            "Could not load recycling centers."
+          )
+        );
+        setCentersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [centersReloadKey]);
+
   function handleDraftChange(
     categoryId: string,
     patch: Partial<ItemDraft>
@@ -658,6 +813,12 @@ export function OperatorRecyclingDetailsView({
 
       return { ...current, items: nextItems, form: undefined };
     });
+  }
+
+  function handleRetryCenters() {
+    setCentersLoading(true);
+    setCentersError(null);
+    setCentersReloadKey((current) => current + 1);
   }
 
   async function handleSave() {
@@ -992,6 +1153,10 @@ export function OperatorRecyclingDetailsView({
                 }
                 draft={drafts[item.categoryId] ?? EMPTY_DRAFT}
                 errors={errors.items[item.categoryId]}
+                centers={centers}
+                centersLoading={centersLoading}
+                centersError={centersError}
+                onRetryCenters={handleRetryCenters}
                 onDraftChange={handleDraftChange}
               />
             ))}

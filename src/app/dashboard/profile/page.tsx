@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { CustomerProfileView } from "@/components/dashboard/customer/profile/CustomerProfileView";
+import { UserProfileView } from "@/components/dashboard/UserProfileView";
 import { requireRole } from "@/lib/auth-server";
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ export default async function CustomerProfilePage() {
           </p>
         </div>
 
-        <CustomerProfileView />
+        <UserProfileView roleLabel="Customer" />
       </section>
     </div>
   );

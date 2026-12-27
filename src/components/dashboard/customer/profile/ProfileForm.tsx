@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -23,15 +22,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useImageUpload } from "@/hooks/use-image-upload";
 import { getApiErrorMessage } from "@/lib/api/client";
-import { uploadsApi } from "@/lib/api/uploads";
 import { usersApi } from "@/lib/api/users";
-import {
-  createInitialProfileImageUploadState,
-  validateProfileImageFile,
-  type ProfileImageUploadState,
-  type UserProfile,
-} from "@/lib/profile";
+import type { UserProfile } from "@/lib/profile";
 import { validateFullName, validatePhone } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
@@ -62,15 +56,34 @@ export function ProfileForm({
   const [image, setImage] = useState<string | null>(profile.image);
   const [errors, setErrors] = useState<ProfileFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [imageUpload, setImageUpload] =
-    useState<ProfileImageUploadState>(
-      createInitialProfileImageUploadState
-    );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isSubmittingRef = useRef(false);
-  const uploadRequestRef = useRef(0);
-  const previewUrlRef = useRef<string | null>(null);
+
+  function clearError(key: keyof ProfileFormErrors) {
+    setErrors((current) => {
+      if (!(key in current)) {
+        return current;
+      }
+
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  const {
+    state: imageUpload,
+    selectFile: selectImageFile,
+    retryUpload: retryImageUpload,
+    clearSelection: clearImageSelection,
+  } = useImageUpload({
+    onUploaded: (uploadedUrl) => {
+      setImage(uploadedUrl);
+      clearError("image");
+      setSubmitError(null);
+    },
+  });
 
   const hasChanges =
     name.trim() !== profile.name ||
@@ -86,151 +99,32 @@ export function ProfileForm({
       imageUpload.error !== null) &&
     !isSubmitting;
 
-  useEffect(() => {
-    return () => {
-      uploadRequestRef.current += 1;
-
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-    };
-  }, []);
-
-  function clearError(key: keyof ProfileFormErrors) {
-    setErrors((current) => {
-      if (!(key in current)) {
-        return current;
-      }
-
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
-  }
-
-  function revokePreview() {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-  }
-
-  async function runImageUpload(file: File, requestId: number) {
-    try {
-      const uploaded = await uploadsApi.uploadImage(file, {
-        onProgress: (progress) => {
-          if (uploadRequestRef.current !== requestId) {
-            return;
-          }
-
-          setImageUpload((current) => ({
-            ...current,
-            progress,
-          }));
-        },
-      });
-
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      revokePreview();
-      setImage(uploaded.url);
-      setImageUpload(createInitialProfileImageUploadState());
-      clearError("image");
-    } catch (error) {
-      if (uploadRequestRef.current !== requestId) {
-        return;
-      }
-
-      const message = getApiErrorMessage(
-        error,
-        "Could not upload the image. Please try again."
-      );
-
-      setImageUpload((current) => ({
-        ...current,
-        isUploading: false,
-        error: message,
-      }));
-      toast.error("Image upload failed", {
-        description: message,
-      });
-    }
-  }
-
   function handleSelectImage(file: File) {
     clearError("image");
-
-    const validationError = validateProfileImageFile(file);
-
-    if (validationError) {
-      setImageUpload((current) => ({
-        ...current,
-        error: validationError,
-      }));
-      return;
-    }
-
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    revokePreview();
-    const previewUrl = URL.createObjectURL(file);
-    previewUrlRef.current = previewUrl;
-
-    setImageUpload({
-      file,
-      previewUrl,
-      fileName: file.name,
-      isUploading: true,
-      progress: 0,
-      error: null,
-    });
     setSubmitError(null);
-
-    void runImageUpload(file, requestId);
+    selectImageFile(file);
   }
 
   function handleRetryImage() {
-    if (!imageUpload.file || imageUpload.isUploading) {
-      return;
-    }
-
-    uploadRequestRef.current += 1;
-    const requestId = uploadRequestRef.current;
-
-    setImageUpload((current) => ({
-      ...current,
-      isUploading: true,
-      progress: 0,
-      error: null,
-    }));
     clearError("image");
-
-    void runImageUpload(imageUpload.file, requestId);
+    setSubmitError(null);
+    retryImageUpload();
   }
 
   function handleCancelUpload() {
-    uploadRequestRef.current += 1;
-    revokePreview();
-    setImageUpload(createInitialProfileImageUploadState());
+    clearImageSelection();
     clearError("image");
   }
 
   function handleRemovePhoto() {
-    uploadRequestRef.current += 1;
-    revokePreview();
-    setImageUpload(createInitialProfileImageUploadState());
+    clearImageSelection();
     setImage(null);
     clearError("image");
     setSubmitError(null);
   }
 
   function handleCancel() {
-    uploadRequestRef.current += 1;
-    revokePreview();
-    setImageUpload(createInitialProfileImageUploadState());
+    clearImageSelection();
     setName(profile.name);
     setPhone(profile.phone);
     setImage(profile.image);
@@ -283,7 +177,7 @@ export function ProfileForm({
       const updated = await usersApi.updateMe({
         name: name.trim(),
         phone: phone.trim(),
-        image,
+        image: imageUpload.uploadedUrl ?? image,
       });
 
       toast.success("Profile updated", {
