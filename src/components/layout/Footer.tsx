@@ -21,7 +21,7 @@ const QUICK_LINKS = [
   { label: "About Us", href: "/about" },
   { label: "Services", href: "/services" },
   { label: "Categories", href: "/waste-categories" },
-  { label: "Contact Us", href: "/contact" },
+  { label: "Contact Us", href: "/about#contact" },
 ] as const;
 
 const WASTE_CATEGORY_LINKS = [
