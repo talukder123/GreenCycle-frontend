@@ -12,11 +12,19 @@ export const metadata: Metadata = {
 
 export default async function CustomerRequestDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    payment?: string | string[];
+  }>;
 }) {
   await requireRole("customer");
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const paymentCancelled = query.payment === "cancelled";
 
   return (
     <div className="flex-1 bg-slate-50">
@@ -43,7 +51,11 @@ export default async function CustomerRequestDetailsPage({
           </p>
         </div>
 
-        <RequestDetailsView key={id} requestId={id} />
+        <RequestDetailsView
+          key={id}
+          requestId={id}
+          paymentCancelled={paymentCancelled}
+        />
       </section>
     </div>
   );

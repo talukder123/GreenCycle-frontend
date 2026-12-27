@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,6 +8,7 @@ import {
   CircleAlert,
   ClipboardList,
   CreditCard,
+  Info,
   LoaderCircle,
   Phone,
   RefreshCw,
@@ -53,11 +54,27 @@ const labelClasses =
 const primaryLinkClasses =
   "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none";
 
+function PaymentCancelledNotice() {
+  return (
+    <Alert className="rounded-md border-amber-500/30 bg-amber-50 text-amber-900">
+      <Info aria-hidden="true" />
+      <AlertTitle className="font-heading font-semibold">
+        Checkout cancelled
+      </AlertTitle>
+      <AlertDescription className="font-sans text-amber-900/80">
+        You cancelled Stripe Checkout, so this payment was not
+        completed. If this request is still eligible for payment,
+        select Pay Now to try again.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function RequestDetailsSkeleton() {
   return (
     <div
       aria-busy="true"
-      className="mt-6 space-y-6"
+      className="space-y-6"
     >
       <span className="sr-only">Loading request details...</span>
 
@@ -149,8 +166,10 @@ function RequestDetailsSkeleton() {
 
 export function RequestDetailsView({
   requestId,
+  paymentCancelled = false,
 }: {
   requestId: string;
+  paymentCancelled?: boolean;
 }) {
   const {
     request,
@@ -171,6 +190,31 @@ export function RequestDetailsView({
   const [isInitiatingPayment, setIsInitiatingPayment] =
     useState(false);
   const paymentLockRef = useRef(false);
+
+  useEffect(() => {
+    if (!paymentCancelled || typeof window === "undefined") {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.get("payment") !== "cancelled") {
+      return;
+    }
+
+    url.searchParams.delete("payment");
+
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`
+    );
+
+    toast.info("Checkout cancelled", {
+      description:
+        "Your payment was not completed. You can retry from this request when eligible.",
+    });
+  }, [paymentCancelled]);
 
   async function handleInitiatePayment() {
     if (!request || paymentLockRef.current) {
@@ -264,72 +308,87 @@ export function RequestDetailsView({
     }
   }
 
+  const cancellationNotice = paymentCancelled ? (
+    <PaymentCancelledNotice />
+  ) : null;
+
   if (isLoading) {
-    return <RequestDetailsSkeleton />;
+    return (
+      <div className="mt-6 space-y-6">
+        {cancellationNotice}
+        <RequestDetailsSkeleton />
+      </div>
+    );
   }
 
   if (notFound) {
     return (
-      <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6">
-        <Empty className="rounded-lg! border border-dashed border-deep-green/25 bg-slate-50/60 py-10">
-          <EmptyMedia
-            variant="icon"
-            className="rounded-md! bg-mint/30 text-forest"
-          >
-            <ClipboardList aria-hidden="true" />
-          </EmptyMedia>
-          <EmptyHeader>
-            <EmptyTitle className="font-heading text-base font-bold text-midnight">
-              Request not found
-            </EmptyTitle>
-            <EmptyDescription>
-              This collection request could not be found, or it does
-              not belong to your account.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Link
-              href="/dashboard/requests"
-              className={primaryLinkClasses}
+      <div className="mt-6 space-y-6">
+        {cancellationNotice}
+        <div className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6">
+          <Empty className="rounded-lg! border border-dashed border-deep-green/25 bg-slate-50/60 py-10">
+            <EmptyMedia
+              variant="icon"
+              className="rounded-md! bg-mint/30 text-forest"
             >
-              <ArrowLeft
-                className="size-4"
-                aria-hidden="true"
-              />
-              Back to My Requests
-            </Link>
-          </EmptyContent>
-        </Empty>
+              <ClipboardList aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyHeader>
+              <EmptyTitle className="font-heading text-base font-bold text-midnight">
+                Request not found
+              </EmptyTitle>
+              <EmptyDescription>
+                This collection request could not be found, or it
+                does not belong to your account.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Link
+                href="/dashboard/requests"
+                className={primaryLinkClasses}
+              >
+                <ArrowLeft
+                  className="size-4"
+                  aria-hidden="true"
+                />
+                Back to My Requests
+              </Link>
+            </EmptyContent>
+          </Empty>
+        </div>
       </div>
     );
   }
 
   if (error || !request) {
     return (
-      <div className="mt-6 rounded-lg border border-destructive/20 bg-white p-5 shadow-sm">
-        <Alert
-          variant="destructive"
-          className="rounded-md border-destructive/20 bg-destructive/5"
-        >
-          <CircleAlert />
-          <AlertTitle className="font-heading font-semibold">
-            Could not load request details
-          </AlertTitle>
-          <AlertDescription>
-            {error ??
-              "This request is unavailable right now. Please try again."}
-          </AlertDescription>
-        </Alert>
+      <div className="mt-6 space-y-6">
+        {cancellationNotice}
+        <div className="rounded-lg border border-destructive/20 bg-white p-5 shadow-sm">
+          <Alert
+            variant="destructive"
+            className="rounded-md border-destructive/20 bg-destructive/5"
+          >
+            <CircleAlert />
+            <AlertTitle className="font-heading font-semibold">
+              Could not load request details
+            </AlertTitle>
+            <AlertDescription>
+              {error ??
+                "This request is unavailable right now. Please try again."}
+            </AlertDescription>
+          </Alert>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={retry}
-          className="mt-4 rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
-        >
-          <RefreshCw className="size-4" aria-hidden="true" />
-          Try again
-        </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={retry}
+            className="mt-4 rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+          >
+            <RefreshCw className="size-4" aria-hidden="true" />
+            Try again
+          </Button>
+        </div>
       </div>
     );
   }
@@ -346,6 +405,7 @@ export function RequestDetailsView({
 
   return (
     <div className="mt-6 space-y-6">
+      {cancellationNotice}
       <section
         aria-labelledby="request-summary-heading"
         className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6"
