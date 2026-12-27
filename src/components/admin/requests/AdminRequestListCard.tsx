@@ -9,9 +9,9 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { Pagination } from "@/components/Pagination";
 import { PaymentStatusBadge } from "@/components/requests/PaymentStatusBadge";
 import { RequestCategoryChips } from "@/components/requests/RequestCategoryChips";
-import { RequestPagination } from "@/components/requests/RequestPagination";
 import { RequestStatusBadge } from "@/components/requests/RequestStatusBadge";
 import {
   Alert,
@@ -435,6 +435,7 @@ export function AdminRequestListCard({
   onRetry,
   onClearFilters,
   onPageChange,
+  onPageSizeChange,
 }: {
   isLoading: boolean;
   error: string | null;
@@ -443,6 +444,7 @@ export function AdminRequestListCard({
   onRetry: () => void;
   onClearFilters: () => void;
   onPageChange: (page: number) => void;
+  onPageSizeChange: (limit: number) => void;
 }) {
   const requests = result?.items ?? [];
 
@@ -552,13 +554,15 @@ export function AdminRequestListCard({
             ))}
           </ul>
 
-          <RequestPagination
+          <Pagination
             page={result.page}
             totalPages={result.totalPages}
             totalItems={result.totalItems}
             limit={result.limit}
             itemLabel="requests"
             onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            disabled={isLoading}
           />
         </>
       )}

@@ -1,12 +1,21 @@
 import { apiRequest } from "@/lib/api/client";
+import {
+  buildPaginationQuery,
+  type PaginatedResult,
+  type PaginationParams,
+} from "@/lib/pagination";
 import type {
   RecyclingRequest,
   SaveRecyclingInput,
 } from "@/lib/recycling";
 
 export const recyclingApi = {
-  getEligible(): Promise<RecyclingRequest[]> {
-    return apiRequest<RecyclingRequest[]>("/recycling");
+  getEligible(
+    params: PaginationParams = {}
+  ): Promise<PaginatedResult<RecyclingRequest>> {
+    return apiRequest<PaginatedResult<RecyclingRequest>>(
+      `/recycling${buildPaginationQuery(params)}`
+    );
   },
 
   getById(requestId: string): Promise<RecyclingRequest> {

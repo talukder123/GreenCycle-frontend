@@ -19,8 +19,22 @@ import type {
 } from "@/lib/operators";
 
 export function AdminOperatorsView() {
-  const { operators, isLoading, error, retry } =
-    useAdminOperators();
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = useAdminOperators();
+  const operators = useMemo(
+    () => result?.items ?? [],
+    [result]
+  );
+  const totalItems = result?.totalItems ?? 0;
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<OperatorStatusFilter>("all");
@@ -31,10 +45,6 @@ export function AdminOperatorsView() {
   const normalizedSearch = searchInput.trim().toLowerCase();
 
   const filteredOperators = useMemo(() => {
-    if (!operators) {
-      return [];
-    }
-
     return operators.filter((operator) => {
       if (statusFilter === "active" && operator.isBlocked) {
         return false;
@@ -59,9 +69,20 @@ export function AdminOperatorsView() {
   const hasActiveFilters =
     normalizedSearch.length > 0 || statusFilter !== "all";
 
+  function handleSearchChange(value: string) {
+    setSearchInput(value);
+    resetPage();
+  }
+
+  function handleStatusFilterChange(value: OperatorStatusFilter) {
+    setStatusFilter(value);
+    resetPage();
+  }
+
   function clearFilters() {
     setSearchInput("");
     setStatusFilter("all");
+    resetPage();
   }
 
   function handleOpen(operator: OperatorProfile) {
@@ -78,7 +99,7 @@ export function AdminOperatorsView() {
         key={selectedOperatorId}
         operatorId={selectedOperatorId}
         onBack={handleBack}
-        onChanged={retry}
+        onChanged={reload}
       />
     );
   }
@@ -88,13 +109,13 @@ export function AdminOperatorsView() {
       <div className="mt-6 space-y-6">
         <AdminOperatorFilters
           searchInput={searchInput}
-          onSearchChange={setSearchInput}
+          onSearchChange={handleSearchChange}
           statusFilter={statusFilter}
-          onStatusFilterChange={setStatusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
           isLoading={isLoading}
-          totalCount={operators?.length ?? 0}
+          totalCount={totalItems}
           filteredCount={filteredOperators.length}
         />
 
@@ -102,11 +123,17 @@ export function AdminOperatorsView() {
           isLoading={isLoading}
           error={error}
           operators={filteredOperators}
+          totalItems={totalItems}
+          page={result?.page ?? page}
+          limit={result?.limit ?? limit}
+          totalPages={result?.totalPages ?? 0}
           hasActiveFilters={hasActiveFilters}
-          onRetry={retry}
+          onRetry={reload}
           onClearFilters={clearFilters}
           onOpen={handleOpen}
           onCreate={() => setCreateOpen(true)}
+          onPageChange={setPage}
+          onPageSizeChange={setLimit}
         />
       </div>
 
@@ -126,7 +153,7 @@ export function AdminOperatorsView() {
           <CreateOperatorForm
             onCreated={() => {
               setCreateOpen(false);
-              retry();
+              reload();
             }}
           />
         </DialogContent>

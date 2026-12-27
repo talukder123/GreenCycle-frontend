@@ -1,4 +1,9 @@
 import { apiRequest } from "@/lib/api/client";
+import {
+  buildPaginationQuery,
+  type PaginatedResult,
+  type PaginationParams,
+} from "@/lib/pagination";
 import type {
   Area,
   CreateAreaInput,
@@ -10,8 +15,12 @@ export const areasApi = {
     return apiRequest<Area[]>("/areas/active", { skipAuth: true });
   },
 
-  getAll(): Promise<Area[]> {
-    return apiRequest<Area[]>("/areas");
+  getAll(
+    params: PaginationParams = {}
+  ): Promise<PaginatedResult<Area>> {
+    return apiRequest<PaginatedResult<Area>>(
+      `/areas${buildPaginationQuery(params)}`
+    );
   },
 
   getById(id: string): Promise<Area> {

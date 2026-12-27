@@ -32,7 +32,7 @@ function buildPaymentListQuery(params: PaymentListParams): string {
   return query.length > 0 ? `?${query}` : "";
 }
 
-const MAX_PAGE_LIMIT = 100;
+const MAX_PAGE_LIMIT = 50;
 
 async function getAllPaymentPages(
   status?: TransactionStatus

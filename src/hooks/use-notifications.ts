@@ -6,7 +6,7 @@ import { notificationsApi } from "@/lib/api/notifications";
 import { ApiError, getApiErrorMessage } from "@/lib/api/client";
 import type { AppNotification } from "@/lib/notifications";
 
-const NOTIFICATIONS_FETCH_LIMIT = 100;
+const NOTIFICATIONS_FETCH_LIMIT = 50;
 
 function getNotificationsErrorMessage(
   error: unknown,

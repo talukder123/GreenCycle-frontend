@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { ApiError, getApiErrorMessage } from "@/lib/api/client";
 import { recyclingApi } from "@/lib/api/recycling";
 import { requestsApi } from "@/lib/api/requests";
 import type {
   OperatorRecyclingRequestItem,
-  RecyclingRequest,
 } from "@/lib/recycling";
 import type { OperatorAssignedCustomerSummary } from "@/lib/requests";
 
@@ -27,93 +26,73 @@ function getRecyclingListErrorMessage(
   return getApiErrorMessage(error, fallback);
 }
 
-async function attachCustomerSummaries(
-  requests: RecyclingRequest[]
-): Promise<OperatorRecyclingRequestItem[]> {
-  if (requests.length === 0) {
-    return [];
-  }
-
-  const customerById = new Map<
-    string,
-    OperatorAssignedCustomerSummary
-  >();
-
-  try {
-    const assigned = await requestsApi.getAllAssigned({
-      status: "PAID",
-      paymentStatus: "PAID",
-      sortBy: "createdAt",
-      sortOrder: "desc",
-    });
-
-    for (const item of assigned.items) {
-      if (item.customer) {
-        customerById.set(item._id, item.customer);
-      }
-    }
-  } catch {
-    customerById.clear();
-  }
-
-  return requests.map((request) => ({
-    ...request,
-    customer: customerById.get(request._id) ?? null,
-  }));
-}
-
 export function useOperatorRecyclingRequests() {
-  const [requests, setRequests] =
-    useState<OperatorRecyclingRequestItem[] | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = usePaginatedList<OperatorRecyclingRequestItem>({
+    load: async ({ page: requestedPage, limit: requestedLimit }) => {
+      const [eligible, assigned] = await Promise.all([
+        recyclingApi.getEligible({
+          page: requestedPage,
+          limit: requestedLimit,
+        }),
+        requestsApi
+          .getAssigned({
+            page: requestedPage,
+            limit: requestedLimit,
+            status: "PAID",
+            paymentStatus: "PAID",
+            sortBy: "createdAt",
+            sortOrder: "desc",
+          })
+          .catch(() => null),
+      ]);
 
-  useEffect(() => {
-    let cancelled = false;
+      const customerById = new Map<
+        string,
+        OperatorAssignedCustomerSummary
+      >();
 
-    async function loadRequests() {
-      try {
-        const eligible = await recyclingApi.getEligible();
-        const enriched = await attachCustomerSummaries(eligible);
-
-        if (cancelled) {
-          return;
-        }
-
-        setRequests(enriched);
-        setError(null);
-      } catch (loadError) {
-        if (cancelled) {
-          return;
-        }
-
-        setRequests(null);
-        setError(
-          getRecyclingListErrorMessage(
-            loadError,
-            "We could not load your recycling work right now. Please try again."
-          )
-        );
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
+      if (assigned) {
+        for (const item of assigned.items) {
+          if (item.customer) {
+            customerById.set(item._id, item.customer);
+          }
         }
       }
-    }
 
-    void loadRequests();
+      return {
+        ...eligible,
+        items: eligible.items.map((request) => ({
+          ...request,
+          customer: customerById.get(request._id) ?? null,
+        })),
+      };
+    },
+    getErrorMessage: (loadError) =>
+      getRecyclingListErrorMessage(
+        loadError,
+        "We could not load your recycling work right now. Please try again."
+      ),
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
-
-  const retry = useCallback(() => {
-    setIsLoading(true);
-    setError(null);
-    setReloadKey((current) => current + 1);
-  }, []);
-
-  return { requests, isLoading, error, retry };
+  return {
+    page,
+    limit,
+    result,
+    isLoading,
+    error,
+    setPage,
+    setLimit,
+    resetPage,
+    retry: reload,
+  };
 }

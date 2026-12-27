@@ -18,6 +18,8 @@ import { AreaDeleteDialog } from "@/components/admin/areas/AreaDeleteDialog";
 import { AreaListTable } from "@/components/admin/areas/AreaListTable";
 import { AreaStatusDialog } from "@/components/admin/areas/AreaStatusDialog";
 import { AreaViewDialog } from "@/components/admin/areas/AreaViewDialog";
+import { Pagination } from "@/components/Pagination";
+import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { areasApi } from "@/lib/api/areas";
 import {
   ApiError,
@@ -166,6 +168,29 @@ function AreaListLoading() {
   );
 }
 
+function AreaListAreaLoading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-6 space-y-3 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm"
+    >
+      {[0, 1, 2, 3].map((item) => (
+        <div
+          key={item}
+          className="flex items-center gap-4 rounded-md border border-border p-3"
+        >
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-full max-w-md" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 rounded-md sm:block" />
+          <Skeleton className="hidden h-8 w-24 rounded-md lg:block" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function AreaListError({
   message,
   onRetry,
@@ -228,10 +253,8 @@ function AreaEmptyState({
 }
 
 export function ManageAreas() {
-  const [areas, setAreas] = useState<Area[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [summaryActiveCount, setSummaryActiveCount] = useState(0);
+  const [summaryReloadKey, setSummaryReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<AreaStatusFilter>("all");
@@ -251,41 +274,63 @@ export function ManageAreas() {
     null
   );
 
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error: loadError,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = usePaginatedList<Area>({
+    load: ({ page: requestedPage, limit: requestedLimit }) =>
+      areasApi.getAll({
+        page: requestedPage,
+        limit: requestedLimit,
+      }),
+    getErrorMessage: (error) =>
+      getApiErrorMessage(
+        error,
+        "We could not load the service area list. Please try again."
+      ),
+  });
+
+  const areas = useMemo(
+    () => result?.items ?? [],
+    [result]
+  );
+  const totalItems = result?.totalItems ?? 0;
+
   useEffect(() => {
     let cancelled = false;
 
     areasApi
-      .getAll()
+      .getActive()
       .then((items) => {
         if (cancelled) return;
-        setAreas(items);
-        setLoadError(null);
-        setIsLoading(false);
+        setSummaryActiveCount(items.length);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        setLoadError(
-          getApiErrorMessage(
-            error,
-            "We could not load the service area list. Please try again."
-          )
-        );
-        setIsLoading(false);
+        setSummaryActiveCount(0);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [summaryReloadKey]);
 
-  const summary = useMemo(
-    () => ({
-      total: areas.length,
-      active: areas.filter((area) => area.isActive).length,
-      inactive: areas.filter((area) => !area.isActive).length,
-    }),
-    [areas]
-  );
+  const summary = useMemo(() => {
+    const active = Math.min(summaryActiveCount, totalItems);
+
+    return {
+      total: totalItems,
+      active,
+      inactive: Math.max(0, totalItems - active),
+    };
+  }, [summaryActiveCount, totalItems]);
 
   const filteredAreas = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -309,14 +354,23 @@ export function ManageAreas() {
     searchTerm.trim().length > 0 || statusFilter !== "all";
 
   function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadKey((current) => current + 1);
+    reload();
+  }
+
+  function handleSearchChange(value: string) {
+    setSearchTerm(value);
+    resetPage();
+  }
+
+  function handleStatusFilterChange(value: AreaStatusFilter) {
+    setStatusFilter(value);
+    resetPage();
   }
 
   function clearFilters() {
     setSearchTerm("");
     setStatusFilter("all");
+    resetPage();
   }
 
   function openStatusDialog(area: Area) {
@@ -360,11 +414,6 @@ export function ManageAreas() {
         nextActive
       );
 
-      setAreas((current) =>
-        current.map((item) =>
-          item._id === updated._id ? updated : item
-        )
-      );
       setStatusTarget(null);
       toast.success(
         nextActive
@@ -376,6 +425,8 @@ export function ManageAreas() {
             : `"${updated.name}" is now hidden from new collection requests. Existing requests keep their saved area details.`,
         }
       );
+      setSummaryReloadKey((current) => current + 1);
+      reload();
     } catch (error) {
       const message = getApiErrorMessage(
         error,
@@ -402,13 +453,17 @@ export function ManageAreas() {
 
     try {
       await areasApi.delete(area._id);
-      setAreas((current) =>
-        current.filter((item) => item._id !== area._id)
-      );
       setDeletingArea(null);
       toast.success("Service area deleted", {
         description: `"${area.name}" was permanently deleted.`,
       });
+      setSummaryReloadKey((current) => current + 1);
+
+      if (areas.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        reload();
+      }
     } catch (error) {
       const message = getAreaDeleteErrorMessage(error);
 
@@ -454,7 +509,7 @@ export function ManageAreas() {
           </Link>
         </div>
 
-        {isLoading ? (
+        {isLoading && !result ? (
           <AreaListLoading />
         ) : loadError ? (
           <AreaListError
@@ -496,7 +551,7 @@ export function ManageAreas() {
                     type="search"
                     value={searchTerm}
                     onChange={(event) =>
-                      setSearchTerm(event.target.value)
+                      handleSearchChange(event.target.value)
                     }
                     placeholder="Search areas by name or city/district..."
                     aria-label="Search service areas by name or city or district"
@@ -511,7 +566,7 @@ export function ManageAreas() {
                   <Select
                     value={statusFilter}
                     onValueChange={(value) => {
-                      setStatusFilter(
+                      handleStatusFilterChange(
                         value === "active" || value === "inactive"
                           ? value
                           : "all"
@@ -551,7 +606,7 @@ export function ManageAreas() {
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {areas.length}
+                    {totalItems}
                   </strong>{" "}
                   service areas
                 </span>
@@ -568,7 +623,9 @@ export function ManageAreas() {
               </div>
             </div>
 
-            {areas.length === 0 ? (
+            {isLoading ? (
+              <AreaListAreaLoading />
+            ) : totalItems === 0 ? (
               <AreaEmptyState
                 title="No service areas yet"
                 description="Create the first service area so customers can choose where collection pickups are available."
@@ -605,6 +662,22 @@ export function ManageAreas() {
                 onDelete={openDeleteDialog}
               />
             )}
+
+            {totalItems > 0 ? (
+              <div className="mt-4 overflow-hidden rounded-lg border border-deep-green/15 bg-white shadow-sm">
+                <Pagination
+                  className="border-t-0"
+                  page={result?.page ?? page}
+                  totalPages={result?.totalPages ?? 0}
+                  totalItems={totalItems}
+                  limit={result?.limit ?? limit}
+                  itemLabel="areas"
+                  onPageChange={setPage}
+                  onPageSizeChange={setLimit}
+                  disabled={isLoading}
+                />
+              </div>
+            ) : null}
           </>
         )}
       </section>

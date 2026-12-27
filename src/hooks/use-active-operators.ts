@@ -21,7 +21,7 @@ export function useActiveOperators() {
 
     async function loadOperators() {
       try {
-        const result = await operatorsApi.getAll();
+        const result = await operatorsApi.getAllAcrossPages();
 
         if (cancelled) {
           return;

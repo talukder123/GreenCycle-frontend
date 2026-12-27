@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { OperatorStatusBadge } from "@/components/admin/operators/OperatorStatusBadge";
+import { Pagination } from "@/components/Pagination";
 import {
   Alert,
   AlertDescription,
@@ -245,20 +246,32 @@ export function AdminOperatorListCard({
   isLoading,
   error,
   operators,
+  totalItems,
+  page,
+  limit,
+  totalPages,
   hasActiveFilters,
   onRetry,
   onClearFilters,
   onOpen,
   onCreate,
+  onPageChange,
+  onPageSizeChange,
 }: {
   isLoading: boolean;
   error: string | null;
   operators: OperatorProfile[];
+  totalItems: number;
+  page: number;
+  limit: number;
+  totalPages: number;
   hasActiveFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
   onOpen: (operator: OperatorProfile) => void;
   onCreate: () => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (limit: number) => void;
 }) {
   return (
     <section
@@ -281,9 +294,11 @@ export function AdminOperatorListCard({
               aria-hidden="true"
               className="h-6 w-16 rounded-md"
             />
-          ) : operators.length > 0 ? (
+          ) : operators.length > 0 || totalItems > 0 ? (
             <span className="inline-flex h-6 items-center rounded-md border border-forest/20 bg-mint/25 px-2 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-deep-green">
-              {formatCount(operators.length)}{" "}
+              {formatCount(
+                hasActiveFilters ? operators.length : totalItems
+              )}{" "}
               {hasActiveFilters ? "found" : "total"}
             </span>
           ) : null}
@@ -308,6 +323,8 @@ export function AdminOperatorListCard({
         </>
       ) : error ? (
         <OperatorListError message={error} onRetry={onRetry} />
+      ) : totalItems === 0 ? (
+        <NoOperatorsEmpty />
       ) : operators.length === 0 ? (
         hasActiveFilters ? (
           <NoResultsEmpty onClearFilters={onClearFilters} />
@@ -326,6 +343,19 @@ export function AdminOperatorListCard({
           ))}
         </ul>
       )}
+
+      {totalItems > 0 ? (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          limit={limit}
+          itemLabel="operators"
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          disabled={isLoading}
+        />
+      ) : null}
     </section>
   );
 }

@@ -1,7 +1,12 @@
 "use client";
 
-import { LoaderCircle, PowerOff, Trash2 } from "lucide-react";
+import { CircleAlert, LoaderCircle, PowerOff, Trash2 } from "lucide-react";
 import type { Category } from "@/lib/categories";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +21,7 @@ import {
 
 type CategoryDeleteDialogProps = {
   category: Category | null;
+  error?: string | null;
   pendingAction?: "deactivate" | "delete" | null;
   onOpenChange: (open: boolean) => void;
   onDeactivate: (category: Category) => void;
@@ -24,6 +30,7 @@ type CategoryDeleteDialogProps = {
 
 export function CategoryDeleteDialog({
   category,
+  error = null,
   pendingAction = null,
   onOpenChange,
   onDeactivate,
@@ -44,12 +51,24 @@ export function CategoryDeleteDialog({
                 Remove &ldquo;{category.name}&rdquo;?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Choose how to handle this category. Categories already used in
-                collection records must be deactivated instead of permanently
-                deleted. Automated usage checks are pending until the Request
-                module is implemented.
+                Choose how to handle this category. Categories used in existing
+                collection records cannot be permanently deleted and should be
+                deactivated instead.
               </AlertDialogDescription>
             </AlertDialogHeader>
+
+            {error ? (
+              <Alert
+                variant="destructive"
+                className="rounded-md border-destructive/20 bg-destructive/5"
+              >
+                <CircleAlert />
+                <AlertTitle className="font-heading text-sm font-semibold">
+                  Could not delete category
+                </AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
 
             <div className="grid gap-3">
               <div className="rounded-md border border-forest/20 bg-mint/20 p-3">
@@ -57,7 +76,7 @@ export function CategoryDeleteDialog({
                   Deactivate category
                 </p>
                 <p className="mt-1 text-xs leading-5 text-ink/65">
-                  Recommended if this category may appear in collection
+                  Recommended when this category is referenced by collection
                   records. It will no longer be offered for new requests, while
                   existing requests keep their saved category details and
                   prices.
@@ -69,9 +88,8 @@ export function CategoryDeleteDialog({
                   Delete permanently
                 </p>
                 <p className="mt-1 text-xs leading-5 text-ink/65">
-                  Only use this when the category is not used by any collection
-                  records. Permanent deletion cannot be undone. Reference
-                  enforcement will be added once the Request module exists.
+                  Only available when the category has never been used in any
+                  collection request. Permanent deletion cannot be undone.
                 </p>
               </div>
             </div>

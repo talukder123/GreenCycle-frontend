@@ -161,9 +161,9 @@ export function OperatorRecyclingFilters({
             ) : (
               <>
                 <strong className="font-semibold text-ink">
-                  {formatCount(filteredCount)}
+                  {formatCount(totalCount)}
                 </strong>{" "}
-                {filteredCount === 1
+                {totalCount === 1
                   ? "request"
                   : "requests"}
               </>

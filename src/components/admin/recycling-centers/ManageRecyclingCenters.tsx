@@ -20,6 +20,8 @@ import {
 import { RecyclingCenterFormDialog } from "@/components/admin/recycling-centers/RecyclingCenterFormDialog";
 import { RecyclingCenterListTable } from "@/components/admin/recycling-centers/RecyclingCenterListTable";
 import { RecyclingCenterStatusDialog } from "@/components/admin/recycling-centers/RecyclingCenterStatusDialog";
+import { Pagination } from "@/components/Pagination";
+import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { recyclingCentersApi } from "@/lib/api/recycling-centers";
 import { getApiErrorMessage } from "@/lib/api/client";
 import type {
@@ -59,11 +61,26 @@ const STATUS_FILTER_LABELS: Record<RecyclingCenterStatusFilter, string> = {
 const primaryActionClasses =
   "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
 
-function sortCentersByName(
-  centers: RecyclingCenter[]
-): RecyclingCenter[] {
-  return [...centers].sort((left, right) =>
-    left.name.localeCompare(right.name)
+function RecyclingCenterListAreaLoading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-6 space-y-3 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm"
+    >
+      {[0, 1, 2, 3].map((item) => (
+        <div
+          key={item}
+          className="flex items-center gap-4 rounded-md border border-border p-3"
+        >
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-full max-w-md" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 rounded-md sm:block" />
+          <Skeleton className="hidden h-8 w-24 rounded-md lg:block" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -217,10 +234,12 @@ function RecyclingCenterEmptyState({
 }
 
 export function ManageRecyclingCenters() {
-  const [centers, setCenters] = useState<RecyclingCenter[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [summaryReloadKey, setSummaryReloadKey] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState({
+    total: 0,
+    active: 0,
+    inactive: 0,
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<RecyclingCenterStatusFilter>("all");
@@ -230,40 +249,65 @@ export function ManageRecyclingCenters() {
   const [statusTarget, setStatusTarget] =
     useState<RecyclingCenter | null>(null);
 
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error: loadError,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = usePaginatedList<RecyclingCenter>({
+    load: ({ page: requestedPage, limit: requestedLimit }) =>
+      recyclingCentersApi.getAll({
+        page: requestedPage,
+        limit: requestedLimit,
+      }),
+    getErrorMessage: (error) =>
+      getApiErrorMessage(
+        error,
+        "We could not load the recycling center list. Please try again."
+      ),
+  });
+
+  const centers = useMemo(
+    () => result?.items ?? [],
+    [result]
+  );
+  const totalItems = result?.totalItems ?? 0;
+
   useEffect(() => {
     let cancelled = false;
 
     recyclingCentersApi
-      .getAll()
+      .getAllAcrossPages()
       .then((items) => {
         if (cancelled) return;
-        setCenters(items);
-        setLoadError(null);
-        setIsLoading(false);
+        const active = items.filter((center) => center.isActive).length;
+        setSummaryCounts({
+          total: items.length,
+          active,
+          inactive: items.length - active,
+        });
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        setLoadError(
-          getApiErrorMessage(
-            error,
-            "We could not load the recycling center list. Please try again."
-          )
-        );
-        setIsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [summaryReloadKey]);
 
   const summary = useMemo(
     () => ({
-      total: centers.length,
-      active: centers.filter((center) => center.isActive).length,
-      inactive: centers.filter((center) => !center.isActive).length,
+      total: Math.max(summaryCounts.total, totalItems),
+      active: summaryCounts.active,
+      inactive: summaryCounts.inactive,
     }),
-    [centers]
+    [summaryCounts, totalItems]
   );
 
   const filteredCenters = useMemo(() => {
@@ -289,36 +333,42 @@ export function ManageRecyclingCenters() {
     searchTerm.trim().length > 0 || statusFilter !== "all";
 
   function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadKey((current) => current + 1);
+    reload();
+  }
+
+  function handleSearchChange(value: string) {
+    setSearchTerm(value);
+    resetPage();
+  }
+
+  function handleStatusFilterChange(
+    value: RecyclingCenterStatusFilter
+  ) {
+    setStatusFilter(value);
+    resetPage();
   }
 
   function clearFilters() {
     setSearchTerm("");
     setStatusFilter("all");
+    resetPage();
   }
 
-  function handleCreated(center: RecyclingCenter) {
-    setCenters((current) => sortCentersByName([...current, center]));
+  function refreshCenterList() {
+    setSummaryReloadKey((current) => current + 1);
+    reload();
   }
 
-  function handleUpdated(center: RecyclingCenter) {
-    setCenters((current) =>
-      sortCentersByName(
-        current.map((item) =>
-          item._id === center._id ? center : item
-        )
-      )
-    );
+  function handleCreated() {
+    refreshCenterList();
   }
 
-  function handleStatusUpdated(center: RecyclingCenter) {
-    setCenters((current) =>
-      current.map((item) =>
-        item._id === center._id ? center : item
-      )
-    );
+  function handleUpdated() {
+    refreshCenterList();
+  }
+
+  function handleStatusUpdated() {
+    refreshCenterList();
   }
 
   return (
@@ -349,7 +399,7 @@ export function ManageRecyclingCenters() {
           </Button>
         </div>
 
-        {isLoading ? (
+        {isLoading && !result ? (
           <RecyclingCenterListLoading />
         ) : loadError ? (
           <RecyclingCenterListError
@@ -391,7 +441,7 @@ export function ManageRecyclingCenters() {
                     type="search"
                     value={searchTerm}
                     onChange={(event) =>
-                      setSearchTerm(event.target.value)
+                      handleSearchChange(event.target.value)
                     }
                     aria-label="Search recycling centers by name, location, or description"
                     className="h-10 rounded-md! border-deep-green/15 bg-surface/70 pl-9 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15"
@@ -405,7 +455,7 @@ export function ManageRecyclingCenters() {
                   <Select
                     value={statusFilter}
                     onValueChange={(value) => {
-                      setStatusFilter(
+                      handleStatusFilterChange(
                         value === "active" || value === "inactive"
                           ? value
                           : "all"
@@ -445,7 +495,7 @@ export function ManageRecyclingCenters() {
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {centers.length}
+                    {totalItems}
                   </strong>
                 </span>
 
@@ -461,7 +511,9 @@ export function ManageRecyclingCenters() {
               </div>
             </div>
 
-            {centers.length === 0 ? (
+            {isLoading ? (
+              <RecyclingCenterListAreaLoading />
+            ) : totalItems === 0 ? (
               <RecyclingCenterEmptyState
                 icon={<Warehouse aria-hidden="true" />}
                 title="No recycling centers yet"
@@ -500,6 +552,22 @@ export function ManageRecyclingCenters() {
                 onStatusChange={setStatusTarget}
               />
             )}
+
+            {totalItems > 0 ? (
+              <div className="mt-4 overflow-hidden rounded-lg border border-deep-green/15 bg-white shadow-sm">
+                <Pagination
+                  className="border-t-0"
+                  page={result?.page ?? page}
+                  totalPages={result?.totalPages ?? 0}
+                  totalItems={totalItems}
+                  limit={result?.limit ?? limit}
+                  itemLabel="recycling centers"
+                  onPageChange={setPage}
+                  onPageSizeChange={setLimit}
+                  disabled={isLoading}
+                />
+              </div>
+            ) : null}
           </>
         )}
       </section>

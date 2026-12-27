@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { Pagination } from "@/components/Pagination";
 import { RequestStatusBadge } from "@/components/requests/RequestStatusBadge";
 import {
   Alert,
@@ -260,18 +261,30 @@ export function OperatorRecyclingListCard({
   isLoading,
   error,
   requests,
+  totalItems,
+  page,
+  limit,
+  totalPages,
   hasActiveFilters,
   onRetry,
   onClearFilters,
   onOpen,
+  onPageChange,
+  onPageSizeChange,
 }: {
   isLoading: boolean;
   error: string | null;
   requests: OperatorRecyclingRequestItem[];
+  totalItems: number;
+  page: number;
+  limit: number;
+  totalPages: number;
   hasActiveFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
   onOpen: (request: OperatorRecyclingRequestItem) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (limit: number) => void;
 }) {
   return (
     <section
@@ -293,9 +306,11 @@ export function OperatorRecyclingListCard({
             aria-hidden="true"
             className="h-6 w-20 rounded-md"
           />
-        ) : requests.length > 0 ? (
+        ) : requests.length > 0 || totalItems > 0 ? (
           <span className="inline-flex h-6 items-center rounded-md border border-forest/20 bg-mint/25 px-2 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-deep-green">
-            {formatCount(requests.length)}{" "}
+            {formatCount(
+              hasActiveFilters ? requests.length : totalItems
+            )}{" "}
             {hasActiveFilters ? "found" : "total"}
           </span>
         ) : null}
@@ -310,6 +325,8 @@ export function OperatorRecyclingListCard({
         </>
       ) : error ? (
         <RecyclingListError message={error} onRetry={onRetry} />
+      ) : totalItems === 0 ? (
+        <NoRequestsEmpty />
       ) : requests.length === 0 ? (
         hasActiveFilters ? (
           <NoResultsEmpty onClearFilters={onClearFilters} />
@@ -328,6 +345,19 @@ export function OperatorRecyclingListCard({
           ))}
         </ul>
       )}
+
+      {totalItems > 0 ? (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          limit={limit}
+          itemLabel="recycling requests"
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          disabled={isLoading}
+        />
+      ) : null}
     </section>
   );
 }

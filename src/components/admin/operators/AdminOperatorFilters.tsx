@@ -156,9 +156,9 @@ export function AdminOperatorFilters({
             ) : (
               <>
                 <strong className="font-semibold text-ink">
-                  {formatCount(filteredCount)}
+                  {formatCount(totalCount)}
                 </strong>{" "}
-                {filteredCount === 1
+                {totalCount === 1
                   ? "operator"
                   : "operators"}
               </>

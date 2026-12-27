@@ -13,6 +13,7 @@ export function AdminRequestsView() {
     setPaymentStatus,
     setSort,
     setPage,
+    setLimit,
     clearFilters,
     result,
     isLoading,
@@ -52,6 +53,7 @@ export function AdminRequestsView() {
         onRetry={retry}
         onClearFilters={clearFilters}
         onPageChange={setPage}
+        onPageSizeChange={setLimit}
       />
     </div>
   );

@@ -1,4 +1,9 @@
 import { apiRequest } from "@/lib/api/client";
+import {
+  buildPaginationQuery,
+  type PaginatedResult,
+  type PaginationParams,
+} from "@/lib/pagination";
 import type {
   Category,
   CreateCategoryInput,
@@ -6,8 +11,12 @@ import type {
 } from "@/lib/categories";
 
 export const categoriesApi = {
-  getAll(): Promise<Category[]> {
-    return apiRequest<Category[]>("/categories");
+  getAll(
+    params: PaginationParams = {}
+  ): Promise<PaginatedResult<Category>> {
+    return apiRequest<PaginatedResult<Category>>(
+      `/categories${buildPaginationQuery(params)}`
+    );
   },
 
   getActive(): Promise<Category[]> {

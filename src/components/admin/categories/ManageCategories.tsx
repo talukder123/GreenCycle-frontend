@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { CategoryDeleteDialog } from "@/components/admin/categories/CategoryDeleteDialog";
 import { CategoryListTable } from "@/components/admin/categories/CategoryListTable";
 import { CategoryViewDialog } from "@/components/admin/categories/CategoryViewDialog";
+import { Pagination } from "@/components/Pagination";
+import { usePaginatedList } from "@/hooks/use-paginated-list";
 import {
   type Category,
   type CategoryStatusFilter,
@@ -138,6 +140,29 @@ function CategoryListLoading() {
   );
 }
 
+function CategoryListAreaLoading() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-6 space-y-3 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm"
+    >
+      {[0, 1, 2, 3].map((item) => (
+        <div
+          key={item}
+          className="flex items-center gap-4 rounded-md border border-border p-3"
+        >
+          <Skeleton className="h-12 w-16 shrink-0 rounded-md" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-full max-w-md" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 rounded-md sm:block" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function CategoryListError({
   message,
   onRetry,
@@ -202,10 +227,8 @@ function CategoryEmptyState({
 }
 
 export function ManageCategories() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [summaryActiveCount, setSummaryActiveCount] = useState(0);
+  const [summaryReloadKey, setSummaryReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<CategoryStatusFilter>("all");
@@ -215,45 +238,68 @@ export function ManageCategories() {
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(
     null
   );
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
     "deactivate" | "delete" | null
   >(null);
+
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error: loadError,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = usePaginatedList<Category>({
+    load: ({ page: requestedPage, limit: requestedLimit }) =>
+      categoriesApi.getAll({
+        page: requestedPage,
+        limit: requestedLimit,
+      }),
+    getErrorMessage: (error) =>
+      getApiErrorMessage(
+        error,
+        "We could not load the category list. Please try again."
+      ),
+  });
+
+  const categories = useMemo(
+    () => result?.items ?? [],
+    [result]
+  );
+  const totalItems = result?.totalItems ?? 0;
 
   useEffect(() => {
     let cancelled = false;
 
     categoriesApi
-      .getAll()
+      .getActive()
       .then((items) => {
         if (cancelled) return;
-        setCategories(items);
-        setLoadError(null);
-        setIsLoading(false);
+        setSummaryActiveCount(items.length);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        setLoadError(
-          getApiErrorMessage(
-            error,
-            "We could not load the category list. Please try again."
-          )
-        );
-        setIsLoading(false);
+        setSummaryActiveCount(0);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [summaryReloadKey]);
 
-  const summary = useMemo(
-    () => ({
-      total: categories.length,
-      active: categories.filter((category) => category.isActive).length,
-      inactive: categories.filter((category) => !category.isActive).length,
-    }),
-    [categories]
-  );
+  const summary = useMemo(() => {
+    const active = Math.min(summaryActiveCount, totalItems);
+
+    return {
+      total: totalItems,
+      active,
+      inactive: Math.max(0, totalItems - active),
+    };
+  }, [summaryActiveCount, totalItems]);
 
   const filteredCategories = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -275,51 +321,47 @@ export function ManageCategories() {
     searchTerm.trim().length > 0 || statusFilter !== "all";
 
   function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadKey((current) => current + 1);
+    reload();
+  }
+
+  function handleSearchChange(value: string) {
+    setSearchTerm(value);
+    resetPage();
+  }
+
+  function handleStatusFilterChange(value: CategoryStatusFilter) {
+    setStatusFilter(value);
+    resetPage();
   }
 
   function clearFilters() {
     setSearchTerm("");
     setStatusFilter("all");
+    resetPage();
   }
 
-  async function refreshCategories() {
-    try {
-      const items = await categoriesApi.getAll();
-      setCategories(items);
-      setLoadError(null);
-    } catch (error) {
-      setLoadError(
-        getApiErrorMessage(
-          error,
-          "The category list could not be refreshed. Please try again."
-        )
-      );
-    }
+  function openDeleteDialog(category: Category) {
+    setDeleteError(null);
+    setDeletingCategory(category);
   }
 
   async function handleDeactivate(category: Category) {
     if (pendingAction) return;
 
     setPendingAction("deactivate");
+    setDeleteError(null);
 
     try {
       const updated = await categoriesApi.update(category._id, {
         isActive: false,
       });
 
-      setCategories((current) =>
-        current.map((item) =>
-          item._id === updated._id ? updated : item
-        )
-      );
       setDeletingCategory(null);
       toast.success("Category deactivated", {
         description: `"${updated.name}" is now hidden from new collection requests. Existing request history stays intact.`,
       });
-      await refreshCategories();
+      setSummaryReloadKey((current) => current + 1);
+      reload();
     } catch (error) {
       toast.error("Could not deactivate category", {
         description: getApiErrorMessage(error, "Please try again."),
@@ -333,20 +375,26 @@ export function ManageCategories() {
     if (pendingAction) return;
 
     setPendingAction("delete");
+    setDeleteError(null);
 
     try {
       await categoriesApi.delete(category._id);
-      setCategories((current) =>
-        current.filter((item) => item._id !== category._id)
-      );
       setDeletingCategory(null);
       toast.success("Category deleted", {
         description: `"${category.name}" was permanently deleted.`,
       });
-      await refreshCategories();
+      setSummaryReloadKey((current) => current + 1);
+
+      if (categories.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        reload();
+      }
     } catch (error) {
+      const message = getApiErrorMessage(error, "Please try again.");
+      setDeleteError(message);
       toast.error("Could not delete category", {
-        description: getApiErrorMessage(error, "Please try again."),
+        description: message,
       });
     } finally {
       setPendingAction(null);
@@ -385,7 +433,7 @@ export function ManageCategories() {
           </Link>
         </div>
 
-        {isLoading ? (
+        {isLoading && !result ? (
           <CategoryListLoading />
         ) : loadError ? (
           <CategoryListError message={loadError} onRetry={handleRetry} />
@@ -424,7 +472,7 @@ export function ManageCategories() {
                     type="search"
                     value={searchTerm}
                     onChange={(event) =>
-                      setSearchTerm(event.target.value)
+                      handleSearchChange(event.target.value)
                     }
                     placeholder="Search categories by name..."
                     aria-label="Search categories by name"
@@ -439,7 +487,7 @@ export function ManageCategories() {
                   <Select
                     value={statusFilter}
                     onValueChange={(value) => {
-                      setStatusFilter(
+                      handleStatusFilterChange(
                         value === "active" || value === "inactive"
                           ? value
                           : "all"
@@ -475,7 +523,7 @@ export function ManageCategories() {
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {categories.length}
+                    {totalItems}
                   </strong>{" "}
                   categories
                 </span>
@@ -492,7 +540,9 @@ export function ManageCategories() {
               </div>
             </div>
 
-            {categories.length === 0 ? (
+            {isLoading ? (
+              <CategoryListAreaLoading />
+            ) : totalItems === 0 ? (
               <CategoryEmptyState
                 title="No categories yet"
                 description="Create the first waste category so customers can request collections."
@@ -525,9 +575,25 @@ export function ManageCategories() {
               <CategoryListTable
                 categories={filteredCategories}
                 onView={setViewingCategory}
-                onDelete={setDeletingCategory}
+                onDelete={openDeleteDialog}
               />
             )}
+
+            {totalItems > 0 ? (
+              <div className="mt-4 overflow-hidden rounded-lg border border-deep-green/15 bg-white shadow-sm">
+                <Pagination
+                  className="border-t-0"
+                  page={result?.page ?? page}
+                  totalPages={result?.totalPages ?? 0}
+                  totalItems={totalItems}
+                  limit={result?.limit ?? limit}
+                  itemLabel="categories"
+                  onPageChange={setPage}
+                  onPageSizeChange={setLimit}
+                  disabled={isLoading}
+                />
+              </div>
+            ) : null}
           </>
         )}
       </section>
@@ -541,9 +607,13 @@ export function ManageCategories() {
 
       <CategoryDeleteDialog
         category={deletingCategory}
+        error={deleteError}
         pendingAction={pendingAction}
         onOpenChange={(open) => {
-          if (!open && !pendingAction) setDeletingCategory(null);
+          if (!open && !pendingAction) {
+            setDeletingCategory(null);
+            setDeleteError(null);
+          }
         }}
         onDeactivate={handleDeactivate}
         onDelete={handleDelete}

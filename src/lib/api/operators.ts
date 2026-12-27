@@ -1,4 +1,10 @@
 import { apiRequest } from "@/lib/api/client";
+import {
+  buildPaginationQuery,
+  MAX_PAGE_SIZE,
+  type PaginatedResult,
+  type PaginationParams,
+} from "@/lib/pagination";
 import type {
   OperatorAssignedRequestSummary,
   OperatorCollectionStats,
@@ -6,9 +12,35 @@ import type {
   UpdateOperatorInput,
 } from "@/lib/operators";
 
+async function fetchAllOperators(): Promise<OperatorProfile[]> {
+  const firstPage = await operatorsApi.getAll({
+    page: 1,
+    limit: MAX_PAGE_SIZE,
+  });
+  const items: OperatorProfile[] = [...firstPage.items];
+
+  for (let page = 2; page <= firstPage.totalPages; page += 1) {
+    const nextPage = await operatorsApi.getAll({
+      page,
+      limit: MAX_PAGE_SIZE,
+    });
+    items.push(...nextPage.items);
+  }
+
+  return items;
+}
+
 export const operatorsApi = {
-  getAll(): Promise<OperatorProfile[]> {
-    return apiRequest<OperatorProfile[]>("/operators");
+  getAll(
+    params: PaginationParams = {}
+  ): Promise<PaginatedResult<OperatorProfile>> {
+    return apiRequest<PaginatedResult<OperatorProfile>>(
+      `/operators${buildPaginationQuery(params)}`
+    );
+  },
+
+  getAllAcrossPages(): Promise<OperatorProfile[]> {
+    return fetchAllOperators();
   },
 
   getById(id: string): Promise<OperatorProfile> {

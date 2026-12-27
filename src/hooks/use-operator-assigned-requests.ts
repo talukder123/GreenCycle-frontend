@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePaginatedList } from "@/hooks/use-paginated-list";
 import { ApiError, getApiErrorMessage } from "@/lib/api/client";
 import { requestsApi } from "@/lib/api/requests";
 import type {
-  OperatorAssignedRequestListResult,
+  OperatorAssignedRequestItem,
   RequestStatus,
 } from "@/lib/requests";
 
@@ -13,31 +14,13 @@ export type OperatorAssignedRequestStatusFilter =
   | "all";
 
 export type OperatorAssignedRequestsQuery = {
+  page: number;
+  limit: number;
   search: string;
   status: OperatorAssignedRequestStatusFilter;
 };
 
 const SEARCH_DEBOUNCE_MS = 350;
-
-type PageState = {
-  requestKey: string;
-  result: OperatorAssignedRequestListResult | null;
-  error: string | null;
-};
-
-function createInitialQuery(): OperatorAssignedRequestsQuery {
-  return {
-    search: "",
-    status: "all",
-  };
-}
-
-function buildRequestKey(
-  query: OperatorAssignedRequestsQuery,
-  reloadKey: number
-): string {
-  return [query.search, query.status, reloadKey].join("|");
-}
 
 function getAssignedRequestsErrorMessage(
   error: unknown,
@@ -57,121 +40,89 @@ function getAssignedRequestsErrorMessage(
 }
 
 export function useOperatorAssignedRequests() {
-  const [query, setQuery] =
-    useState<OperatorAssignedRequestsQuery>(createInitialQuery);
   const [searchInput, setSearchInput] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
-  const [pageState, setPageState] = useState<PageState | null>(
-    null
-  );
+  const [search, setSearch] = useState("");
+  const [status, setStatus] =
+    useState<OperatorAssignedRequestStatusFilter>("all");
 
-  const { search, status } = query;
-
-  const requestKey = buildRequestKey(query, reloadKey);
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error,
+    setPage,
+    setLimit,
+    resetPage,
+    reload,
+  } = usePaginatedList<OperatorAssignedRequestItem>({
+    load: ({ page: requestedPage, limit: requestedLimit }) =>
+      requestsApi.getAssigned({
+        page: requestedPage,
+        limit: requestedLimit,
+        search: search || undefined,
+        status: status === "all" ? undefined : status,
+        sortBy: "createdAt",
+        sortOrder: "desc",
+      }),
+    getErrorMessage: (loadError) =>
+      getAssignedRequestsErrorMessage(
+        loadError,
+        "We could not load your assigned requests right now. Please try again."
+      ),
+    queryKey: `${search}|${status}`,
+  });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const trimmed = searchInput.trim();
 
-      setQuery((current) => {
-        if (current.search === trimmed) {
-          return current;
-        }
+      if (trimmed === search) {
+        return;
+      }
 
-        return { ...current, search: trimmed };
-      });
+      resetPage();
+      setSearch(trimmed);
     }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       window.clearTimeout(timer);
     };
-  }, [searchInput]);
+  }, [searchInput, search, resetPage]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const currentKey = buildRequestKey(
-      { search, status },
-      reloadKey
-    );
-
-    async function loadRequests() {
-      try {
-        const result = await requestsApi.getAllAssigned({
-          search: search || undefined,
-          status: status === "all" ? undefined : status,
-          sortBy: "createdAt",
-          sortOrder: "desc",
-        });
-
-        if (cancelled) {
-          return;
-        }
-
-        setPageState({ requestKey: currentKey, result, error: null });
-      } catch (loadError) {
-        if (cancelled) {
-          return;
-        }
-
-        setPageState({
-          requestKey: currentKey,
-          result: null,
-          error: getAssignedRequestsErrorMessage(
-            loadError,
-            "We could not load your assigned requests right now. Please try again."
-          ),
-        });
-      }
-    }
-
-    void loadRequests();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [search, status, reloadKey]);
-
-  const retry = useCallback(() => {
-    setReloadKey((current) => current + 1);
-  }, []);
-
-  const setStatus = useCallback(
+  const setStatusFilter = useCallback(
     (nextStatus: OperatorAssignedRequestStatusFilter) => {
-      setQuery((current) => {
-        if (current.status === nextStatus) {
-          return current;
-        }
-
-        return { ...current, status: nextStatus };
-      });
+      resetPage();
+      setStatus(nextStatus);
     },
-    []
+    [resetPage]
   );
 
   const clearFilters = useCallback(() => {
     setSearchInput("");
-    setQuery((current) => {
-      if (current.search === "" && current.status === "all") {
-        return current;
-      }
+    resetPage();
+    setSearch("");
+    setStatus("all");
+  }, [resetPage]);
 
-      return { search: "", status: "all" };
-    });
-  }, []);
-
-  const isLoading = pageState?.requestKey !== requestKey;
-  const result = isLoading ? null : pageState?.result ?? null;
-  const error = isLoading ? null : pageState?.error ?? null;
+  const query: OperatorAssignedRequestsQuery = {
+    page,
+    limit,
+    search,
+    status,
+  };
 
   return {
     query,
     searchInput,
     setSearchInput,
-    setStatus,
+    setStatus: setStatusFilter,
+    setPage,
+    setLimit,
     clearFilters,
     result,
     isLoading,
     error,
-    retry,
+    retry: reload,
   };
 }

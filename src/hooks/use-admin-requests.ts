@@ -6,6 +6,10 @@ import {
   requestsApi,
   type RequestListParams,
 } from "@/lib/api/requests";
+import {
+  getCorrectedPage,
+  normalizePageSize,
+} from "@/lib/pagination";
 import type {
   AdminRequestListResult,
   PaymentStatus,
@@ -185,6 +189,17 @@ export function useAdminRequests() {
           return;
         }
 
+        const correctedPage = getCorrectedPage(page, result);
+
+        if (correctedPage !== null) {
+          setQuery((current) =>
+            current.page === page
+              ? { ...current, page: correctedPage }
+              : current
+          );
+          return;
+        }
+
         setPageState({ requestKey: currentKey, result, error: null });
       } catch (loadError) {
         if (cancelled) {
@@ -224,6 +239,16 @@ export function useAdminRequests() {
   const setPage = useCallback(
     (nextPage: number) => {
       applyQueryPatch({ page: Math.max(1, Math.floor(nextPage)) });
+    },
+    [applyQueryPatch]
+  );
+
+  const setLimit = useCallback(
+    (nextLimit: number) => {
+      applyQueryPatch({
+        limit: normalizePageSize(nextLimit),
+        page: 1,
+      });
     },
     [applyQueryPatch]
   );
@@ -271,6 +296,7 @@ export function useAdminRequests() {
     setPaymentStatus,
     setSort,
     setPage,
+    setLimit,
     clearFilters,
     result,
     isLoading,

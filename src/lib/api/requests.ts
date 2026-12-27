@@ -74,7 +74,7 @@ function buildRequestListQuery(params: RequestListParams): string {
   return query.length > 0 ? `?${query}` : "";
 }
 
-const MAX_PAGE_LIMIT = 100;
+const MAX_PAGE_LIMIT = 50;
 
 export const requestsApi = {
   create(input: CreateRequestInput): Promise<CollectionRequest> {

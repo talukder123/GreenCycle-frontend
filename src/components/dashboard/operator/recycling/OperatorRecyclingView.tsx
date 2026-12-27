@@ -12,15 +12,28 @@ import {
 } from "@/lib/recycling";
 import type { OperatorAssignedCustomerSummary } from "@/lib/requests";
 
-
 type SelectedRecyclingRequest = {
   id: string;
   customer: OperatorAssignedCustomerSummary | null;
 };
 
 export function OperatorRecyclingView() {
-  const { requests, isLoading, error, retry } =
-    useOperatorRecyclingRequests();
+  const {
+    page,
+    limit,
+    result,
+    isLoading,
+    error,
+    setPage,
+    setLimit,
+    resetPage,
+    retry,
+  } = useOperatorRecyclingRequests();
+  const requests = useMemo(
+    () => result?.items ?? [],
+    [result]
+  );
+  const totalItems = result?.totalItems ?? 0;
   const [searchInput, setSearchInput] = useState("");
   const [processingStatus, setProcessingStatus] =
     useState<RecyclingProcessingStatusFilter>("all");
@@ -30,10 +43,6 @@ export function OperatorRecyclingView() {
   const normalizedSearch = searchInput.trim().toLowerCase();
 
   const filteredRequests = useMemo(() => {
-    if (!requests) {
-      return [];
-    }
-
     return requests.filter((request) => {
       if (
         !matchesProcessingFilter(
@@ -61,9 +70,22 @@ export function OperatorRecyclingView() {
   const hasActiveFilters =
     normalizedSearch.length > 0 || processingStatus !== "all";
 
+  function handleSearchChange(value: string) {
+    setSearchInput(value);
+    resetPage();
+  }
+
+  function handleProcessingStatusChange(
+    value: RecyclingProcessingStatusFilter
+  ) {
+    setProcessingStatus(value);
+    resetPage();
+  }
+
   function clearFilters() {
     setSearchInput("");
     setProcessingStatus("all");
+    resetPage();
   }
 
   function handleOpen(request: OperatorRecyclingRequestItem) {
@@ -93,13 +115,13 @@ export function OperatorRecyclingView() {
     <div className="mt-6 space-y-6">
       <OperatorRecyclingFilters
         searchInput={searchInput}
-        onSearchChange={setSearchInput}
+        onSearchChange={handleSearchChange}
         processingStatus={processingStatus}
-        onProcessingStatusChange={setProcessingStatus}
+        onProcessingStatusChange={handleProcessingStatusChange}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
         isLoading={isLoading}
-        totalCount={requests?.length ?? 0}
+        totalCount={totalItems}
         filteredCount={filteredRequests.length}
       />
 
@@ -107,10 +129,16 @@ export function OperatorRecyclingView() {
         isLoading={isLoading}
         error={error}
         requests={filteredRequests}
+        totalItems={totalItems}
+        page={result?.page ?? page}
+        limit={result?.limit ?? limit}
+        totalPages={result?.totalPages ?? 0}
         hasActiveFilters={hasActiveFilters}
         onRetry={retry}
         onClearFilters={clearFilters}
         onOpen={handleOpen}
+        onPageChange={setPage}
+        onPageSizeChange={setLimit}
       />
     </div>
   );

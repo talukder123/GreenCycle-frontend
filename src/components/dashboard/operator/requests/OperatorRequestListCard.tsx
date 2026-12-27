@@ -10,6 +10,7 @@ import {
   Search,
   UserRound,
 } from "lucide-react";
+import { Pagination } from "@/components/Pagination";
 import { RequestCategoryChips } from "@/components/requests/RequestCategoryChips";
 import { RequestStatusBadge } from "@/components/requests/RequestStatusBadge";
 import {
@@ -345,6 +346,8 @@ export function OperatorRequestListCard({
   hasActiveFilters,
   onRetry,
   onClearFilters,
+  onPageChange,
+  onPageSizeChange,
 }: {
   isLoading: boolean;
   error: string | null;
@@ -352,6 +355,8 @@ export function OperatorRequestListCard({
   hasActiveFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (limit: number) => void;
 }) {
   const requests = result?.items ?? [];
 
@@ -403,13 +408,26 @@ export function OperatorRequestListCard({
           <NoRequestsEmpty />
         )
       ) : (
-        <ul className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 sm:gap-5 sm:p-5 lg:grid-cols-3">
-          {requests.map((request) => (
-            <li key={request._id} className="min-w-0">
-              <RequestCard request={request} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 sm:gap-5 sm:p-5 lg:grid-cols-3">
+            {requests.map((request) => (
+              <li key={request._id} className="min-w-0">
+                <RequestCard request={request} />
+              </li>
+            ))}
+          </ul>
+
+          <Pagination
+            page={result.page}
+            totalPages={result.totalPages}
+            totalItems={result.totalItems}
+            limit={result.limit}
+            itemLabel="requests"
+            onPageChange={onPageChange}
+            onPageSizeChange={onPageSizeChange}
+            disabled={isLoading}
+          />
+        </>
       )}
     </section>
   );
