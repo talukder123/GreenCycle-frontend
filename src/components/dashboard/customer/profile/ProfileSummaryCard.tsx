@@ -13,9 +13,11 @@ const labelClasses =
 export function ProfileSummaryCard({
   profile,
   roleLabel = "Customer",
+  showAccountHints = true,
 }: {
   profile: UserProfile;
   roleLabel?: string;
+  showAccountHints?: boolean;
 }) {
   return (
     <section
@@ -83,10 +85,12 @@ export function ProfileSummaryCard({
         </div>
       </dl>
 
-      <p className="mt-5 rounded-md border border-border bg-slate-50 px-3 py-2 font-sans text-xs leading-5 text-ink/55">
-        Email address and role are managed by GreenCycle and cannot be
-        changed here.
-      </p>
+      {showAccountHints ? (
+        <p className="mt-5 rounded-md border border-border bg-slate-50 px-3 py-2 font-sans text-xs leading-5 text-ink/55">
+          Email address and role are managed by GreenCycle and cannot be
+          changed here.
+        </p>
+      ) : null}
     </section>
   );
 }

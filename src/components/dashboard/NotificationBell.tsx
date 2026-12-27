@@ -27,7 +27,7 @@ import type { UserRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
 const triggerClasses =
-  "relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-deep-green/15 bg-surface text-midnight transition-colors duration-200 hover:bg-mint/40 hover:text-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none";
+  "relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-deep-green/15 bg-surface text-midnight transition-colors duration-200 hover:bg-mint/40 hover:text-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none";
 
 const smallButtonClasses =
   "inline-flex h-8 items-center gap-1.5 rounded-md border border-forest/25 bg-white px-2.5 font-heading text-[11px] font-semibold text-deep-green transition-colors duration-200 hover:border-forest/50 hover:bg-mint/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none";

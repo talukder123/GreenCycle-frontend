@@ -25,10 +25,6 @@ export default async function CustomerProfilePage() {
         </Link>
 
         <div className="mt-4">
-          <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
-            <span aria-hidden="true" className="h-px w-6 bg-forest" />
-            Customer dashboard
-          </p>
           <h1 className="mt-3 font-heading text-2xl font-bold tracking-tight text-midnight sm:text-3xl">
             My Profile
           </h1>
@@ -38,7 +34,7 @@ export default async function CustomerProfilePage() {
           </p>
         </div>
 
-        <UserProfileView roleLabel="Customer" />
+        <UserProfileView roleLabel="Customer" showAccountHints={false} />
       </section>
     </div>
   );

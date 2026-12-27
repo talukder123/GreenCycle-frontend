@@ -25,13 +25,6 @@ export function OperatorDashboardOverview({
       <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <div className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6 lg:p-7">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
-              <span
-                aria-hidden="true"
-                className="h-px w-6 bg-forest"
-              />
-              Operator dashboard
-            </p>
             <h1 className="mt-3 font-heading text-2xl font-bold tracking-tight text-midnight sm:text-3xl">
               Welcome back{firstName ? `, ${firstName}` : ""}
             </h1>

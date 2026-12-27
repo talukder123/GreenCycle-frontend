@@ -47,9 +47,11 @@ const secondaryButtonClasses =
 export function ProfileForm({
   profile,
   onSaved,
+  showAccountHints = true,
 }: {
   profile: UserProfile;
   onSaved: (profile: UserProfile) => Promise<void>;
+  showAccountHints?: boolean;
 }) {
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
@@ -213,10 +215,12 @@ export function ProfileForm({
         >
           Edit Profile
         </h2>
-        <p className="mt-1 font-sans text-sm leading-6 text-ink/60">
-          Update your name, phone number, and profile photo. Email and
-          role cannot be changed here.
-        </p>
+        {showAccountHints ? (
+          <p className="mt-1 font-sans text-sm leading-6 text-ink/60">
+            Update your name, phone number, and profile photo. Email and
+            role cannot be changed here.
+          </p>
+        ) : null}
       </div>
 
       {submitError ? (

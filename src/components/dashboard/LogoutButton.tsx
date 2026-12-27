@@ -48,7 +48,7 @@ export function LogoutButton() {
       variant="outline"
       onClick={handleSignOut}
       disabled={isSigningOut}
-      className="h-10 rounded-lg border-border bg-white px-4 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-70"
+      className="h-10 cursor-pointer rounded-lg border border-destructive/30 bg-white px-4 text-sm font-semibold text-destructive shadow-xs transition-[border-color,background-color,box-shadow,color] duration-200 hover:border-destructive/50 hover:bg-destructive/5 hover:shadow-[0_0_14px_rgba(220,38,38,0.25)] focus-visible:border-destructive/50 focus-visible:ring-destructive/30 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-70 motion-reduce:transition-none"
     >
       {isSigningOut ? (
         <>

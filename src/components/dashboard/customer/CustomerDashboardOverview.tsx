@@ -36,10 +36,6 @@ export function CustomerDashboardOverview({
         <div className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6 lg:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
-                <span aria-hidden="true" className="h-px w-6 bg-forest" />
-                Customer dashboard
-              </p>
               <h1 className="mt-3 font-heading text-2xl font-bold tracking-tight text-midnight sm:text-3xl">
                 Welcome back{firstName ? `, ${firstName}` : ""}
               </h1>

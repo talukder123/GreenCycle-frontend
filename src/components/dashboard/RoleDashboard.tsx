@@ -20,13 +20,11 @@ export function RoleDashboard({
   heading,
   description,
   user,
-  roleLabel,
   links = [],
 }: {
   heading: string;
   description: string;
   user: DashboardUser;
-  roleLabel: string;
   links?: DashboardLink[];
 }) {
   return (
@@ -34,10 +32,6 @@ export function RoleDashboard({
       <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-deep-green/15 bg-white p-6 shadow-[0_28px_90px_-40px_rgba(5,46,22,0.35)] sm:p-8">
           <div>
-            <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.2em] text-forest">
-              <span aria-hidden="true" className="h-px w-6 bg-forest" />
-              {roleLabel} dashboard
-            </p>
             <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight text-midnight">
               {heading}
             </h1>

@@ -82,8 +82,10 @@ function ProfileLoadingSkeleton() {
 
 export function UserProfileView({
   roleLabel,
+  showAccountHints = true,
 }: {
   roleLabel: string;
+  showAccountHints?: boolean;
 }) {
   const { profile, setProfile, isLoading, error, retry } =
     useUserProfile();
@@ -132,11 +134,16 @@ export function UserProfileView({
 
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:items-start">
-      <ProfileSummaryCard profile={profile} roleLabel={roleLabel} />
+      <ProfileSummaryCard
+        profile={profile}
+        roleLabel={roleLabel}
+        showAccountHints={showAccountHints}
+      />
       <ProfileForm
         key={`${profile.id}:${profile.updatedAt ?? ""}`}
         profile={profile}
         onSaved={handleSaved}
+        showAccountHints={showAccountHints}
       />
     </div>
   );

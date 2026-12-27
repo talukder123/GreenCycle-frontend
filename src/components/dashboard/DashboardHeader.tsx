@@ -1,4 +1,6 @@
-import { ShieldCheck } from "lucide-react";
+"use client";
+
+import { usePathname } from "next/navigation";
 import { LogoutButton } from "@/components/dashboard/LogoutButton";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -10,18 +12,72 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Admin",
 };
 
+const PAGE_TITLES: Record<string, string> = {
+  "/dashboard": "Customer Dashboard",
+  "/dashboard/requests": "My Collection Requests",
+  "/dashboard/requests/:id": "Request Details",
+  "/dashboard/request-pickup": "Request Waste Pickup",
+  "/dashboard/payments": "Payment History",
+  "/dashboard/payments/result": "Payment Result",
+  "/dashboard/profile": "My Profile",
+  "/operator/dashboard": "Operator Dashboard",
+  "/operator/requests": "My Assigned Requests",
+  "/operator/requests/:id": "Assigned Request Details",
+  "/operator/recycling": "Waste Sorting & Recycling",
+  "/operator/profile": "My Profile",
+  "/admin/dashboard": "Admin Dashboard",
+  "/admin/requests": "Manage Collection Requests",
+  "/admin/requests/:id": "Request Details",
+  "/admin/categories": "Manage Waste Categories",
+  "/admin/categories/create": "Create Category",
+  "/admin/categories/:id": "Category Details",
+  "/admin/areas": "Manage Service Areas",
+  "/admin/areas/create": "Create Service Area",
+  "/admin/areas/:id": "Service Area Details",
+  "/admin/operators": "Manage Operators",
+  "/admin/recycling-centers": "Manage Recycling Centers",
+};
+
+function getPageTitle(pathname: string, role: UserRole): string {
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+
+  if (PAGE_TITLES[normalizedPath]) {
+    return PAGE_TITLES[normalizedPath]!;
+  }
+
+  const segments = normalizedPath.split("/").filter(Boolean);
+
+  for (let index = 0; index < segments.length; index += 1) {
+    const candidate = `/${segments.slice(0, index + 1).join("/")}/:id`;
+
+    if (PAGE_TITLES[candidate]) {
+      return PAGE_TITLES[candidate]!;
+    }
+  }
+
+  switch (role) {
+    case "admin":
+      return "Admin Dashboard";
+    case "operator":
+      return "Operator Dashboard";
+    default:
+      return "Customer Dashboard";
+  }
+}
+
 type DashboardHeaderProps = {
   user: {
-    name: string;
     role: UserRole;
   };
 };
 
 export function DashboardHeader({ user }: DashboardHeaderProps) {
+  const pathname = usePathname();
   const roleLabel = ROLE_LABELS[user.role];
+  const pageTitle = getPageTitle(pathname, user.role);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-deep-green/15 bg-white px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-24 shrink-0 items-center justify-between gap-3 border-b border-deep-green/15 bg-white px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger className="size-9 shrink-0 rounded-md border border-deep-green/15 bg-surface text-midnight hover:bg-mint/40 hover:text-deep-green" />
 
@@ -30,29 +86,18 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
           className="hidden h-6 w-px bg-border sm:block"
         />
 
-        <div className="hidden min-w-0 sm:block">
+        <div className="min-w-0">
           <p className="truncate font-heading text-sm font-semibold text-midnight">
-            {roleLabel} Workspace
+            {pageTitle}
           </p>
           <p className="truncate font-sans text-xs text-ink/60">
-            GreenCycle dashboard
+            {roleLabel} Workspace
           </p>
         </div>
       </div>
 
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <NotificationBell role={user.role} />
-
-        <div className="min-w-0 text-right">
-          <p className="max-w-24 truncate font-heading text-xs font-semibold text-midnight sm:max-w-48 sm:text-sm">
-            {user.name}
-          </p>
-          <p className="inline-flex items-center justify-end gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-forest sm:text-[11px]">
-            <ShieldCheck className="size-3 sm:size-3.5" />
-            {roleLabel}
-          </p>
-        </div>
-
         <LogoutButton />
       </div>
     </header>
