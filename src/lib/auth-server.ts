@@ -2,7 +2,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import {
-  getDashboardPath,
   hasPhoneNumber,
   normalizeRole,
   type UserRole,
@@ -19,7 +18,7 @@ export async function getRequestSession(request: Request) {
 export async function requireSession() {
   const session = await getServerSession();
   if (!session) {
-    redirect("/login");
+    redirect("/unauthorized");
   }
   return session;
 }
@@ -29,7 +28,7 @@ export async function requireRole(role: UserRole) {
   const userRole = normalizeRole(session.user.role);
 
   if (userRole !== role) {
-    redirect(getDashboardPath(userRole));
+    redirect("/access-denied");
   }
 
   if (!hasPhoneNumber(session.user.phone)) {
