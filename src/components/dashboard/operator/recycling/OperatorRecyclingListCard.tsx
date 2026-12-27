@@ -17,14 +17,12 @@ import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  getProcessingStatusMeta,
   getRecyclingProgress,
   type OperatorRecyclingRequestItem,
 } from "@/lib/recycling";
@@ -40,26 +38,6 @@ const labelClasses =
 const detailsButtonClasses =
   "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-forest/25 bg-white px-3 font-heading text-xs font-semibold text-deep-green transition-colors duration-200 hover:border-forest/50 hover:bg-mint/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:opacity-60 motion-reduce:transition-none";
 
-function ProcessingStatusBadge({
-  status,
-}: {
-  status: "PROCESSED" | "PENDING";
-}) {
-  const meta = getProcessingStatusMeta(status);
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-heading text-[10px] font-semibold uppercase tracking-[0.12em] ${meta.badgeClass}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`size-1.5 shrink-0 rounded-full ${meta.dotClass}`}
-      />
-      {meta.label}
-    </span>
-  );
-}
-
 function RecyclingCard({
   request,
   onOpen,
@@ -71,13 +49,11 @@ function RecyclingCard({
   const pickup = getRequestPickupDate(request);
   const customerName =
     request.customer?.name?.trim() ||
-    "Customer information unavailable";
+    "Customer unavailable";
   const progressPercent =
     progress.total > 0
       ? Math.round((progress.processed / progress.total) * 100)
       : 0;
-  const status: "PROCESSED" | "PENDING" =
-    progress.allProcessed ? "PROCESSED" : "PENDING";
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm sm:p-5">
@@ -109,34 +85,21 @@ function RecyclingCard({
           <dt className={labelClasses}>Pickup Date</dt>
           <dd className="mt-1 font-sans text-sm leading-5 text-ink/75">
             {formatDate(pickup.date)}
-            <span className="block text-[11px] text-ink/45">
-              {pickup.source} pickup date
-            </span>
           </dd>
         </div>
 
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className={labelClasses}>Processing Progress</dt>
-            <dd className="mt-0">
-              <ProcessingStatusBadge status={status} />
-            </dd>
-          </div>
+          <dt className={labelClasses}>Progress</dt>
           <dd className="mt-2">
-            <div className="flex items-center justify-between gap-2 font-sans text-xs text-ink/65">
-              <span>
-                <strong className="font-heading font-semibold text-midnight">
-                  {formatCount(progress.processed)}
-                </strong>{" "}
-                of {formatCount(progress.total)} categories processed
-              </span>
-              <span className="font-heading font-semibold text-midnight tabular-nums">
-                {progressPercent}%
-              </span>
+            <div className="font-sans text-xs text-ink/65">
+              <strong className="font-heading font-semibold text-midnight">
+                {formatCount(progress.processed)}
+              </strong>{" "}
+              / {formatCount(progress.total)} processed
             </div>
             <div
               role="progressbar"
-              aria-label={`Recycling progress for ${request.requestNumber}`}
+              aria-label={`Processing progress for ${request.requestNumber}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progressPercent}
@@ -157,7 +120,7 @@ function RecyclingCard({
           onClick={() => onOpen(request)}
           className={detailsButtonClasses}
         >
-          View Recycling Details
+          View Details
           <ArrowRight className="size-3.5" aria-hidden="true" />
           <span className="sr-only">
             {" "}
@@ -254,12 +217,8 @@ function NoRequestsEmpty() {
       </EmptyMedia>
       <EmptyHeader>
         <EmptyTitle className="font-heading text-base font-bold text-midnight">
-          No paid recycling requests yet
+          No recycling requests
         </EmptyTitle>
-        <EmptyDescription>
-          Paid requests assigned to you will appear here once
-          customer payment is verified.
-        </EmptyDescription>
       </EmptyHeader>
     </Empty>
   );
@@ -280,13 +239,8 @@ function NoResultsEmpty({
       </EmptyMedia>
       <EmptyHeader>
         <EmptyTitle className="font-heading text-base font-bold text-midnight">
-          No matching recycling requests
+          No matching requests
         </EmptyTitle>
-        <EmptyDescription>
-          No recycling requests match your current search or
-          processing status filter. Try a different request number,
-          customer name, or clear the filters.
-        </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button
@@ -330,12 +284,8 @@ export function OperatorRecyclingListCard({
             id="operator-recycling-list-heading"
             className="font-heading text-lg font-bold tracking-tight text-midnight"
           >
-            Paid Recycling Requests
+            Recycling Requests
           </h2>
-          <p className="mt-1 font-sans text-sm leading-6 text-ink/60">
-            Successfully paid requests assigned to you that are
-            ready for waste sorting and recycling.
-          </p>
         </div>
 
         {isLoading ? (

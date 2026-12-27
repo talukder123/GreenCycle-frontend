@@ -40,9 +40,9 @@ const PROCESSING_STATUS_LABELS: Record<
   RecyclingProcessingStatusFilter,
   string
 > = {
-  all: "All processing statuses",
-  pending: "Pending categories",
-  processed: "Fully processed",
+  all: "All statuses",
+  pending: "Pending",
+  processed: "Processed",
 };
 
 export function OperatorRecyclingFilters({
@@ -67,7 +67,7 @@ export function OperatorRecyclingFilters({
             htmlFor="operator-recycling-search"
             className={labelClasses}
           >
-            Search Recycling Requests
+            Search
           </label>
           <div className="relative mt-1.5">
             <Search
@@ -84,7 +84,7 @@ export function OperatorRecyclingFilters({
               onChange={(event) =>
                 onSearchChange(event.target.value)
               }
-              placeholder="Search by request number or customer name..."
+              placeholder="Search"
               className={searchInputClasses}
             />
           </div>
@@ -113,7 +113,7 @@ export function OperatorRecyclingFilters({
               id="operator-recycling-processing-filter"
               className={`${selectTriggerClasses} mt-1.5`}
             >
-              <SelectValue placeholder="All processing statuses">
+              <SelectValue placeholder="All statuses">
                 {(value: unknown) =>
                   typeof value === "string" &&
                   value in PROCESSING_STATUS_LABELS
@@ -147,25 +147,32 @@ export function OperatorRecyclingFilters({
           />
         ) : filteredCount > 0 ? (
           <span>
-            Showing{" "}
-            <strong className="font-semibold text-ink">
-              {formatCount(filteredCount)}
-            </strong>{" "}
-            {hasActiveFilters
-              ? "recycling requests matching your filters"
-              : "paid recycling requests"}
+            {hasActiveFilters ? (
+              <>
+                <strong className="font-semibold text-ink">
+                  {formatCount(filteredCount)}
+                </strong>{" "}
+                of{" "}
+                <strong className="font-semibold text-ink">
+                  {formatCount(totalCount)}
+                </strong>{" "}
+                requests
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold text-ink">
+                  {formatCount(filteredCount)}
+                </strong>{" "}
+                {filteredCount === 1
+                  ? "request"
+                  : "requests"}
+              </>
+            )}
           </span>
         ) : totalCount === 0 ? (
-          <span>
-            No paid recycling requests are assigned to you yet.
-          </span>
-        ) : hasActiveFilters ? (
-          <span>
-            No recycling requests match the current search and
-            processing status filter.
-          </span>
+          <span>No requests.</span>
         ) : (
-          <span>No recycling requests available.</span>
+          <span>No matching requests.</span>
         )}
 
         {hasActiveFilters ? (

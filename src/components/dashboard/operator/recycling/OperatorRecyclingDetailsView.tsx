@@ -42,7 +42,6 @@ import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -228,8 +227,7 @@ function buildValidation(
     const actual = item.actualWeightKg;
 
     if (!hasValidActualWeight(actual)) {
-      errors.actualWeight =
-        "Actual collected weight is unavailable for this category. Recycling cannot be saved.";
+      errors.actualWeight = "Actual weight unavailable.";
     }
 
     const recyclable = parseRecyclingWeightInput(
@@ -268,7 +266,7 @@ function buildValidation(
         nonRecyclable.weightKg
       )
     ) {
-      errors.weightSum = `Recyclable and non-recyclable weights must add up to the actual collected weight (${formatWeightKg(
+      errors.weightSum = `Weights must add up to actual weight (${formatWeightKg(
         actual
       )}).`;
     }
@@ -346,11 +344,10 @@ function RecyclingItemCard({
             {categoryName}
           </p>
           <p className="mt-1 font-sans text-xs text-ink/55">
-            Actual collected weight:{" "}
+            Actual Weight:{" "}
             <span className="font-heading font-semibold text-ink tabular-nums">
               {formatOptionalWeight(actual)}
-            </span>{" "}
-            <span className="text-ink/40">(read-only)</span>
+            </span>
           </p>
         </div>
         <ProcessingStatusBadge status={item.processingStatus} />
@@ -382,7 +379,6 @@ function RecyclingItemCard({
                   inputMode="decimal"
                   min="0"
                   step="0.001"
-                  placeholder="Enter recyclable weight"
                   value={draft.recyclableWeightKg}
                   onChange={(event) =>
                     onDraftChange(item.categoryId, {
@@ -422,7 +418,6 @@ function RecyclingItemCard({
                   inputMode="decimal"
                   min="0"
                   step="0.001"
-                  placeholder="Enter non-recyclable weight"
                   value={draft.nonRecyclableWeightKg}
                   onChange={(event) =>
                     onDraftChange(item.categoryId, {
@@ -450,32 +445,26 @@ function RecyclingItemCard({
             </FormField>
           </div>
 
-          <div
-            aria-live="polite"
-            className={`rounded-md border px-3 py-2 font-sans text-xs leading-5 ${
-              liveMatches === true
-                ? "border-forest/25 bg-mint/20 text-deep-green"
-                : liveMatches === false
-                  ? "border-amber-500/30 bg-amber-50 text-amber-900"
-                  : "border-border bg-white text-ink/55"
-            }`}
-          >
-            {liveCombinedWeight !== null && hasActual ? (
-              <>
-                Combined sorting weight:{" "}
-                <strong className="font-heading font-semibold tabular-nums">
-                  {formatWeightKg(liveCombinedWeight)}
-                </strong>{" "}
-                · Actual collected:{" "}
-                <strong className="font-heading font-semibold tabular-nums">
-                  {formatWeightKg(actual)}
-                </strong>
-                {liveMatches ? " — weights match." : " — weights do not match yet."}
-              </>
-            ) : (
-              "Enter recyclable and non-recyclable weights to check them against the actual collected weight."
-            )}
-          </div>
+          {liveCombinedWeight !== null && hasActual ? (
+            <div
+              aria-live="polite"
+              className={`rounded-md border px-3 py-2 font-sans text-xs leading-5 ${
+                liveMatches === true
+                  ? "border-forest/25 bg-mint/20 text-deep-green"
+                  : "border-amber-500/30 bg-amber-50 text-amber-900"
+              }`}
+            >
+              Total:{" "}
+              <strong className="font-heading font-semibold tabular-nums">
+                {formatWeightKg(liveCombinedWeight)}
+              </strong>{" "}
+              / Actual:{" "}
+              <strong className="font-heading font-semibold tabular-nums">
+                {formatWeightKg(actual)}
+              </strong>
+              {liveMatches ? "" : " · Mismatch"}
+            </div>
+          ) : null}
 
           {errors?.weightSum ? (
             <p
@@ -492,7 +481,6 @@ function RecyclingItemCard({
               label="Recycling Centre"
               optional
               error={errors?.recyclingCentre}
-              hint={`${draft.recyclingCentre.length}/${MAX_RECYCLING_CENTRE_LENGTH}`}
             >
               <Input
                 id={`recycling-centre-${item.categoryId}`}
@@ -500,7 +488,6 @@ function RecyclingItemCard({
                 type="text"
                 autoComplete="off"
                 maxLength={MAX_RECYCLING_CENTRE_LENGTH}
-                placeholder="Optional recycling centre"
                 value={draft.recyclingCentre}
                 onChange={(event) =>
                   onDraftChange(item.categoryId, {
@@ -522,13 +509,11 @@ function RecyclingItemCard({
               label="Processing Notes"
               optional
               error={errors?.processingNotes}
-              hint={`${draft.processingNotes.length}/${MAX_PROCESSING_NOTES_LENGTH}`}
             >
               <Textarea
                 id={`processing-notes-${item.categoryId}`}
                 name={`processingNotes-${item.categoryId}`}
                 maxLength={MAX_PROCESSING_NOTES_LENGTH}
-                placeholder="Optional notes about sorting or processing."
                 value={draft.processingNotes}
                 onChange={(event) =>
                   onDraftChange(item.categoryId, {
@@ -583,12 +568,10 @@ function RecyclingItemCard({
 function DetailSection({
   id,
   title,
-  description,
   children,
 }: {
   id: string;
   title: string;
-  description: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -603,9 +586,6 @@ function DetailSection({
         >
           {title}
         </h2>
-        <p className="mt-1 font-sans text-xs leading-5 text-ink/55">
-          {description}
-        </p>
       </div>
       <div className="mt-4">{children}</div>
     </section>
@@ -702,8 +682,7 @@ export function OperatorRecyclingDetailsView({
 
     if (Object.keys(validation.itemErrors).length > 0) {
       toast.error("Check recycling details", {
-        description:
-          "Fix the highlighted recycling weights and fields before saving.",
+        description: "Fix highlighted fields.",
       });
       return;
     }
@@ -718,21 +697,21 @@ export function OperatorRecyclingDetailsView({
       );
 
       setRequest(updated);
-      toast.success("Recycling records saved", {
+      toast.success("Recycling saved", {
         description: `${validation.payloadItems.length} ${
           validation.payloadItems.length === 1
-            ? "category was"
-            : "categories were"
-        } marked as processed.`,
+            ? "category"
+            : "categories"
+        } processed.`,
       });
     } catch (saveError) {
       const message = getApiErrorMessage(
         saveError,
-        "We could not save the recycling records. Please try again."
+        "Could not save recycling."
       );
 
       setErrors((current) => ({ ...current, form: message }));
-      toast.error("Could not save recycling records", {
+      toast.error("Could not save recycling", {
         description: message,
       });
     } finally {
@@ -758,25 +737,19 @@ export function OperatorRecyclingDetailsView({
       const updated = await recyclingApi.complete(request._id);
       setRequest(updated);
       setCompleteOpen(false);
-      toast.success("Recycling request completed", {
-        description: updated.completedAt
-          ? `Request ${
-              request.requestNumber || "—"
-            } was marked COMPLETED at ${formatDateTime(
-              updated.completedAt
-            )}.`
-          : `Request ${
-              request.requestNumber || "—"
-            } was marked COMPLETED.`,
+      toast.success("Request completed", {
+        description: `Request ${
+          request.requestNumber || "—"
+        } completed.`,
       });
     } catch (completeFailure) {
       const message = getApiErrorMessage(
         completeFailure,
-        "We could not complete this recycling request. Please try again."
+        "Could not complete request."
       );
 
       setCompleteError(message);
-      toast.error("Could not complete recycling request", {
+      toast.error("Could not complete request", {
         description: message,
       });
     } finally {
@@ -834,12 +807,8 @@ export function OperatorRecyclingDetailsView({
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle className="font-heading text-base font-bold text-midnight">
-                Recycling request not found
+                Request unavailable
               </EmptyTitle>
-              <EmptyDescription>
-                This request does not exist, is not assigned to you,
-                or is not eligible for recycling.
-              </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button
@@ -879,11 +848,10 @@ export function OperatorRecyclingDetailsView({
           >
             <CircleAlert />
             <AlertTitle className="font-heading font-semibold">
-              Could not load recycling request
+              Could not load request
             </AlertTitle>
             <AlertDescription>
-              {error ??
-                "This recycling request is unavailable right now. Please try again."}
+              {error ?? "Please try again."}
             </AlertDescription>
           </Alert>
 
@@ -938,16 +906,9 @@ export function OperatorRecyclingDetailsView({
         className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6"
       >
         <div className="min-w-0">
-          <p className="inline-flex items-center gap-2 font-heading text-[11px] font-semibold uppercase tracking-[0.18em] text-forest">
-            <span
-              aria-hidden="true"
-              className="h-px w-6 bg-forest"
-            />
-            Recycling request
-          </p>
           <h2
             id="operator-recycling-summary-heading"
-            className="mt-2 break-all font-heading text-xl font-bold tracking-tight text-midnight sm:text-2xl"
+            className="break-all font-heading text-xl font-bold tracking-tight text-midnight sm:text-2xl"
           >
             {request.requestNumber || "—"}
           </h2>
@@ -984,18 +945,13 @@ export function OperatorRecyclingDetailsView({
             <div>
               <dt className={labelClasses}>Pickup Date</dt>
               <dd className="mt-1 font-sans text-sm text-ink/75">
-                {pickup.date
-                  ? `${formatDate(pickup.date)} · ${pickup.source}`
-                  : "—"}
+                {formatDate(pickup.date)}
               </dd>
             </div>
             <div>
-              <dt className={labelClasses}>
-                Processing Progress
-              </dt>
+              <dt className={labelClasses}>Progress</dt>
               <dd className="mt-1 font-heading text-sm font-semibold text-midnight tabular-nums">
-                {progress.processed} / {progress.total} categories
-                processed
+                {progress.processed} / {progress.total} processed
               </dd>
             </div>
           </dl>
@@ -1006,22 +962,19 @@ export function OperatorRecyclingDetailsView({
         <Alert className="rounded-lg border-forest/25 bg-mint/20">
           <CheckCircle2 className="text-forest" aria-hidden="true" />
           <AlertTitle className="font-heading font-semibold text-deep-green">
-            Recycling completed
+            Completed
           </AlertTitle>
-          <AlertDescription className="font-sans text-ink/70">
-            This request is marked COMPLETED
-            {request.completedAt
-              ? ` on ${formatDateTime(request.completedAt)}`
-              : ""}
-            . All recycling information is now read-only.
-          </AlertDescription>
+          {request.completedAt ? (
+            <AlertDescription className="font-sans text-ink/70">
+              {formatDateTime(request.completedAt)}
+            </AlertDescription>
+          ) : null}
         </Alert>
       ) : null}
 
       <DetailSection
         id="operator-recycling-items-heading"
-        title="Waste Categories & Sorting"
-        description="Actual collected weights are read-only. Enter recyclable and non-recyclable weights for each pending category so they add up to the actual collected weight."
+        title="Waste Categories"
       >
         {items.length === 0 ? (
           <p className="rounded-md border border-dashed border-deep-green/20 bg-slate-50 px-4 py-6 text-center font-sans text-sm leading-6 text-ink/60">
@@ -1049,8 +1002,7 @@ export function OperatorRecyclingDetailsView({
       {isPaid && progress.pending > 0 ? (
         <DetailSection
           id="operator-recycling-save-heading"
-          title="Save Recycling Records"
-          description="Saving recycling records marks the included categories as PROCESSED. Categories already processed are read-only."
+          title="Save Records"
         >
           {errors.form ? (
             <Alert
@@ -1059,18 +1011,13 @@ export function OperatorRecyclingDetailsView({
             >
               <CircleAlert />
               <AlertTitle className="font-heading font-semibold">
-                Could not save recycling records
+                Could not save
               </AlertTitle>
               <AlertDescription>{errors.form}</AlertDescription>
             </Alert>
           ) : null}
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-sans text-xs leading-5 text-ink/55">
-              {progress.pending} pending{" "}
-              {progress.pending === 1 ? "category" : "categories"}{" "}
-              will be sent to the backend and marked as processed.
-            </p>
+          <div className="flex justify-end">
             <Button
               type="button"
               onClick={() => void handleSave()}
@@ -1086,7 +1033,7 @@ export function OperatorRecyclingDetailsView({
                   Saving...
                 </>
               ) : (
-                "Save Recycling Records"
+                "Save Recycling"
               )}
             </Button>
           </div>
@@ -1096,15 +1043,9 @@ export function OperatorRecyclingDetailsView({
       {isPaid ? (
         <DetailSection
           id="operator-recycling-complete-heading"
-          title="Complete Recycling Request"
-          description="The request can be marked COMPLETED only after every waste category has been processed."
+          title="Complete Request"
         >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-sans text-xs leading-5 text-ink/55">
-              {progress.allProcessed
-                ? "All categories are processed. You can now mark this request as completed."
-                : `${progress.processed} of ${progress.total} categories are processed. Process all categories before completing the request.`}
-            </p>
+          <div className="flex justify-end">
             <Button
               type="button"
               onClick={() => {
@@ -1118,7 +1059,7 @@ export function OperatorRecyclingDetailsView({
                 className="size-4"
                 aria-hidden="true"
               />
-              Mark Request as Completed
+              Mark Completed
             </Button>
           </div>
         </DetailSection>
@@ -1127,11 +1068,10 @@ export function OperatorRecyclingDetailsView({
       {!isPaid && !isCompleted ? (
         <DetailSection
           id="operator-recycling-readonly-heading"
-          title="Recycling Actions"
-          description="Recycling actions are unavailable for the current request status."
+          title="Recycling"
         >
           <p className="rounded-md border border-dashed border-deep-green/20 bg-slate-50 px-4 py-4 font-sans text-sm leading-6 text-ink/60">
-            This request is read-only in its current status.
+            Unavailable for this status.
           </p>
         </DetailSection>
       ) : null}
@@ -1149,15 +1089,14 @@ export function OperatorRecyclingDetailsView({
               />
             </AlertDialogMedia>
             <AlertDialogTitle className="font-heading text-lg font-bold text-midnight">
-              Complete Recycling Request?
+              Complete Request?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Mark request{" "}
+              Mark{" "}
               <strong className="font-semibold text-ink">
                 {request.requestNumber || "—"}
               </strong>{" "}
-              as COMPLETED? This action cannot be undone and all
-              recycling information will become read-only.
+              as completed?
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1179,7 +1118,7 @@ export function OperatorRecyclingDetailsView({
               disabled={isCompleting}
               className="h-10 rounded-md border-forest/25 bg-white px-4 font-heading text-sm font-semibold text-deep-green hover:border-forest/50 hover:bg-mint/30 disabled:opacity-60"
             >
-              Keep Open
+              Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={isCompleting}
@@ -1195,7 +1134,7 @@ export function OperatorRecyclingDetailsView({
                   Completing...
                 </>
               ) : (
-                "Confirm & Complete"
+                "Complete"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
