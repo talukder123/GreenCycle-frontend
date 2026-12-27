@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/api/client";
 import type {
   PaymentDto,
   PaymentListResult,
+  PaymentStatusDto,
   TransactionStatus,
 } from "@/lib/payments";
 
@@ -54,6 +55,19 @@ async function getAllPaymentPages(
 }
 
 export const paymentsApi = {
+  initiate(requestId: string): Promise<PaymentDto> {
+    return apiRequest<PaymentDto>("/payments/initiate", {
+      method: "POST",
+      body: JSON.stringify({ requestId }),
+    });
+  },
+
+  getStatus(paymentId: string): Promise<PaymentStatusDto> {
+    return apiRequest<PaymentStatusDto>(
+      `/payments/${encodeURIComponent(paymentId)}/status`
+    );
+  },
+
   getMy(params: PaymentListParams = {}): Promise<PaymentListResult> {
     return apiRequest<PaymentListResult>(
       `/payments/my${buildPaymentListQuery(params)}`

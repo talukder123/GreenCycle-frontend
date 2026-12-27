@@ -72,6 +72,16 @@ export type CollectionRequest = {
   updatedAt: string;
 };
 
+export type AssignedOperatorSummary = {
+  id: string;
+  name: string;
+  phone: string;
+};
+
+export type RequestDetails = CollectionRequest & {
+  assignedOperator: AssignedOperatorSummary | null;
+};
+
 export type RequestListResult = {
   items: CollectionRequest[];
   page: number;

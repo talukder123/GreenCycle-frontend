@@ -30,6 +30,29 @@ export type PaymentListResult = {
   totalPages: number;
 };
 
+export type PaymentStatusDto = {
+  paymentId: string;
+  requestId: string;
+  requestNumber: string;
+  transactionStatus: TransactionStatus;
+  amountMinor: number;
+  currency: "BDT";
+  requestStatus: string | null;
+  paymentStatus: string | null;
+  paidAt: string | null;
+  verifiedAt: string | null;
+  failureReason: string | null;
+};
+
+const PAYMENT_ID_PATTERN = /^[0-9a-f]{24}$/i;
+
+export function isValidPaymentId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    PAYMENT_ID_PATTERN.test(value.trim())
+  );
+}
+
 export type PaymentSummaryStats = {
   totalTransactions: number;
   totalAmountPaid: number;

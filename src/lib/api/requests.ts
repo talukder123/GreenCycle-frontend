@@ -3,6 +3,7 @@ import type {
   CollectionRequest,
   CreateRequestInput,
   PaymentStatus,
+  RequestDetails,
   RequestListResult,
   RequestStatus,
 } from "@/lib/requests";
@@ -76,6 +77,19 @@ export const requestsApi = {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+
+  getById(id: string): Promise<RequestDetails> {
+    return apiRequest<RequestDetails>(
+      `/requests/${encodeURIComponent(id)}`
+    );
+  },
+
+  cancel(id: string): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/cancel`,
+      { method: "PATCH" }
+    );
   },
 
   getMy(params: RequestListParams = {}): Promise<RequestListResult> {
