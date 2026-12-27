@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { DeleteOperatorDialog } from "@/components/admin/operators/DeleteOperatorDialog";
+import { ProfileAvatar } from "@/components/dashboard/customer/profile/ProfileAvatar";
 import { EditOperatorDialog } from "@/components/admin/operators/EditOperatorDialog";
 import { OperatorStatusDialog } from "@/components/admin/operators/OperatorStatusDialog";
 import { OperatorStatusBadge } from "@/components/admin/operators/OperatorStatusBadge";
@@ -295,24 +296,29 @@ export function AdminOperatorDetailsView({
         className="rounded-lg border border-deep-green/15 bg-white p-5 shadow-sm sm:p-6"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <h2
-              id="admin-operator-summary-heading"
-              className="break-words font-heading text-xl font-bold tracking-tight text-midnight sm:text-2xl"
-            >
-              {operator.name?.trim() || "Unnamed operator"}
-            </h2>
+          <div className="flex min-w-0 items-start gap-4">
+            <ProfileAvatar
+              src={operator.image}
+              name={operator.name ?? ""}
+              className="size-16"
+            />
+            <div className="min-w-0">
+              <h2
+                id="admin-operator-summary-heading"
+                className="break-words font-heading text-xl font-bold tracking-tight text-midnight sm:text-2xl"
+              >
+                {operator.name?.trim() || "Unnamed operator"}
+              </h2>
 
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <OperatorStatusBadge
-                active={!operator.isBlocked}
-              />
-              <p className="break-all font-sans text-sm text-ink/65">
-                {operator.email}
-              </p>
-              <p className="font-sans text-sm text-ink/65">
-                {operator.phone?.trim() || "—"}
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <OperatorStatusBadge active={!operator.isBlocked} />
+                <p className="break-all font-sans text-sm text-ink/65">
+                  {operator.email}
+                </p>
+                <p className="font-sans text-sm text-ink/65">
+                  {operator.phone?.trim() || "—"}
+                </p>
+              </div>
             </div>
           </div>
 

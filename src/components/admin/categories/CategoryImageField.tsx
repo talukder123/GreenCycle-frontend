@@ -103,7 +103,8 @@ export function CategoryImageField({
               className={urlInputClasses}
             />
             <p className="text-xs leading-5 text-ink/55">
-              Paste a hosted image URL or path instead of uploading a file.
+              Paste a supported image URL or local path instead of
+              uploading a file.
             </p>
           </div>
 
@@ -201,8 +202,8 @@ export function CategoryImageField({
                 <span className="font-semibold text-ink">
                   {upload.fileName ?? upload.file?.name}
                 </span>{" "}
-                ({formatFileSize(upload.file?.size ?? 0)}) — uploaded to ImgBB
-                and used instead of the image URL when you submit.
+                ({formatFileSize(upload.file?.size ?? 0)}) — uploaded and used
+                instead of the image URL when you submit.
               </p>
             ) : imageUrl.trim() ? (
               <p className="text-xs leading-5 text-ink/65">
@@ -210,13 +211,12 @@ export function CategoryImageField({
               </p>
             ) : (
               <p className="text-xs leading-5 text-ink/65">
-                Upload a file to ImgBB or enter an image URL above.
+                Upload a file or enter an image URL above.
               </p>
             )}
 
             <p className="text-xs leading-5 text-ink/55">
-              Uploads accept JPG, PNG, or WEBP up to 5 MB and are stored
-              through the ImgBB API.
+              Uploads accept JPG, PNG, or WEBP up to 5 MB.
             </p>
           </div>
 

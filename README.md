@@ -34,3 +34,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Image uploads
+
+- Images are uploaded through `POST /api/uploads/image` (JPG, PNG or WEBP, up to 5 MB, 10 uploads per minute per authenticated user) and only the hosted URL is stored.
+- Category images are required. Customer/operator profile images, waste images and collection proof images are optional.
+- Stored image URLs are restricted to the configured upload host (with unchanged legacy URLs still accepted so existing records remain editable).
+- Uploaded files are sent to the image host as soon as a file is selected, and the hosted images have no delete API. Cancelling, replacing, or abandoning a form after an upload completes can therefore leave an orphaned image on the host. This is a known limitation of the current architecture.

@@ -11,6 +11,7 @@ import { Check, LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { CategoryImageField } from "@/components/admin/categories/CategoryImageField";
 import { useImageUpload } from "@/hooks/use-image-upload";
+import { isAllowedCategoryImageSource } from "@/lib/image-upload";
 import { categoriesApi } from "@/lib/api/categories";
 import { getApiErrorMessage } from "@/lib/api/client";
 import type { Category } from "@/lib/categories";
@@ -46,8 +47,6 @@ const FIELD_NAMES: readonly FieldName[] = [
   "pricePerKg",
 ];
 
-const IMAGE_SOURCE_PATTERN = /^(https?:\/\/|\/|data:image\/)/i;
-
 const inputClasses =
   "h-11 rounded-md! border-deep-green/15 bg-surface/70 text-sm shadow-xs placeholder:text-muted-foreground/70 focus-visible:border-forest/60 focus-visible:ring-forest/15";
 
@@ -67,15 +66,18 @@ function getInitialValues(category?: Category): FormValues {
   };
 }
 
-function validateImageUrl(value: string): string | undefined {
+function validateImageUrl(
+  value: string,
+  originalImage?: string
+): string | undefined {
   const imageUrl = value.trim();
 
   if (!imageUrl) {
     return "Category image is required. Upload a file or enter an image URL.";
   }
 
-  if (!IMAGE_SOURCE_PATTERN.test(imageUrl)) {
-    return "Enter a valid image URL or path.";
+  if (!isAllowedCategoryImageSource(imageUrl, originalImage)) {
+    return "Enter an uploaded image URL or a local image path.";
   }
 
   return undefined;
@@ -243,7 +245,7 @@ export function CategoryForm({
       nextErrors.image =
         "The image could not be uploaded. Retry the upload or remove the selection before saving.";
     } else if (!imageUpload.uploadedUrl) {
-      const imageError = validateImageUrl(values.image);
+      const imageError = validateImageUrl(values.image, category?.image);
       if (imageError) nextErrors.image = imageError;
     }
 

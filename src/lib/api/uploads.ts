@@ -8,6 +8,7 @@ import {
   clearAccessTokenCache,
   getAccessToken,
 } from "@/lib/api/auth-token";
+import { resolveImageMimeType } from "@/lib/image-upload";
 
 export type UploadedImage = {
   url: string;
@@ -34,6 +35,7 @@ function getUploadUrl(): string {
 
 function sendUploadRequest(
   file: File,
+  contentType: string,
   token: string | null,
   onProgress?: (progress: number) => void
 ): Promise<XhrUploadResult> {
@@ -42,7 +44,7 @@ function sendUploadRequest(
 
     xhr.open("POST", getUploadUrl());
     xhr.setRequestHeader("Accept", "application/json");
-    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("Content-Type", contentType);
 
     if (token) {
       xhr.setRequestHeader("Authorization", `Bearer ${token}`);
@@ -109,8 +111,9 @@ async function uploadImageWithProgress(
 ): Promise<UploadedImage> {
   onProgress(0);
 
+  const contentType = resolveImageMimeType(file) ?? file.type;
   let token = await getAccessToken();
-  let result = await sendUploadRequest(file, token, onProgress);
+  let result = await sendUploadRequest(file, contentType, token, onProgress);
 
   if (result.status === 401) {
     const freshToken = await getAccessToken({ forceRefresh: true });
@@ -118,7 +121,7 @@ async function uploadImageWithProgress(
     if (freshToken && freshToken !== token) {
       token = freshToken;
       onProgress(0);
-      result = await sendUploadRequest(file, token, onProgress);
+      result = await sendUploadRequest(file, contentType, token, onProgress);
     }
   }
 
@@ -162,7 +165,7 @@ export const uploadsApi = {
     return apiRequest<UploadedImage>("/uploads/image", {
       method: "POST",
       headers: {
-        "Content-Type": file.type,
+        "Content-Type": resolveImageMimeType(file) ?? file.type,
       },
       body: file,
     });
