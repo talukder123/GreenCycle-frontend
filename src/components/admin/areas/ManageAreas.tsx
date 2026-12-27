@@ -20,12 +20,17 @@ import { AreaStatusDialog } from "@/components/admin/areas/AreaStatusDialog";
 import { AreaViewDialog } from "@/components/admin/areas/AreaViewDialog";
 import { Pagination } from "@/components/Pagination";
 import { usePaginatedList } from "@/hooks/use-paginated-list";
-import { areasApi } from "@/lib/api/areas";
+import {
+  areasApi,
+  type AreaSortBy,
+} from "@/lib/api/areas";
 import {
   ApiError,
   getApiErrorMessage,
 } from "@/lib/api/client";
 import type { Area, AreaStatusFilter } from "@/lib/areas";
+import type { SortOrderParam } from "@/lib/pagination";
+import { formatCount } from "@/lib/requests";
 import {
   Alert,
   AlertDescription,
@@ -55,6 +60,52 @@ const STATUS_FILTER_LABELS: Record<AreaStatusFilter, string> = {
   active: "Active",
   inactive: "Inactive",
 };
+
+type AreaSortOption =
+  | "name-asc"
+  | "name-desc"
+  | "city-asc"
+  | "city-desc"
+  | "created-desc"
+  | "created-asc";
+
+const AREA_SORT_LABELS: Record<AreaSortOption, string> = {
+  "name-asc": "Name (A-Z)",
+  "name-desc": "Name (Z-A)",
+  "city-asc": "City (A-Z)",
+  "city-desc": "City (Z-A)",
+  "created-desc": "Newest first",
+  "created-asc": "Oldest first",
+};
+
+const AREA_SORT_OPTIONS: AreaSortOption[] = [
+  "name-asc",
+  "name-desc",
+  "city-asc",
+  "city-desc",
+  "created-desc",
+  "created-asc",
+];
+
+function getAreaSortParams(
+  sort: AreaSortOption
+): { sortBy: AreaSortBy; sortOrder: SortOrderParam } {
+  switch (sort) {
+    case "name-desc":
+      return { sortBy: "name", sortOrder: "desc" };
+    case "city-asc":
+      return { sortBy: "city", sortOrder: "asc" };
+    case "city-desc":
+      return { sortBy: "city", sortOrder: "desc" };
+    case "created-desc":
+      return { sortBy: "createdAt", sortOrder: "desc" };
+    case "created-asc":
+      return { sortBy: "createdAt", sortOrder: "asc" };
+    case "name-asc":
+    default:
+      return { sortBy: "name", sortOrder: "asc" };
+  }
+}
 
 const primaryActionClasses =
   "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
@@ -253,11 +304,17 @@ function AreaEmptyState({
 }
 
 export function ManageAreas() {
-  const [summaryActiveCount, setSummaryActiveCount] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState({
+    total: 0,
+    active: 0,
+  });
   const [summaryReloadKey, setSummaryReloadKey] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<AreaStatusFilter>("all");
+  const [sort, setSort] =
+    useState<AreaSortOption>("name-asc");
   const [viewingArea, setViewingArea] = useState<Area | null>(
     null
   );
@@ -285,16 +342,24 @@ export function ManageAreas() {
     resetPage,
     reload,
   } = usePaginatedList<Area>({
-    load: ({ page: requestedPage, limit: requestedLimit }) =>
-      areasApi.getAll({
+    load: ({ page: requestedPage, limit: requestedLimit }) => {
+      const sortParams = getAreaSortParams(sort);
+
+      return areasApi.getAll({
         page: requestedPage,
         limit: requestedLimit,
-      }),
+        search: search || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        sortBy: sortParams.sortBy,
+        sortOrder: sortParams.sortOrder,
+      });
+    },
     getErrorMessage: (error) =>
       getApiErrorMessage(
         error,
         "We could not load the service area list. Please try again."
       ),
+    queryKey: `${search}|${statusFilter}|${sort}`,
   });
 
   const areas = useMemo(
@@ -304,17 +369,40 @@ export function ManageAreas() {
   const totalItems = result?.totalItems ?? 0;
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const trimmed = searchInput.trim();
+
+      if (trimmed === search) {
+        return;
+      }
+
+      resetPage();
+      setSearch(trimmed);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchInput, search, resetPage]);
+
+  useEffect(() => {
     let cancelled = false;
 
-    areasApi
-      .getActive()
-      .then((items) => {
+    Promise.all([
+      areasApi.getActive(),
+      areasApi.getAll({ page: 1, limit: 1 }),
+    ])
+      .then(([activeItems, totalResult]) => {
         if (cancelled) return;
-        setSummaryActiveCount(items.length);
+        const total = totalResult.totalItems;
+        setSummaryCounts({
+          total,
+          active: Math.min(activeItems.length, total),
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setSummaryActiveCount(0);
+        setSummaryCounts({ total: 0, active: 0 });
       });
 
     return () => {
@@ -322,55 +410,54 @@ export function ManageAreas() {
     };
   }, [summaryReloadKey]);
 
-  const summary = useMemo(() => {
-    const active = Math.min(summaryActiveCount, totalItems);
+  const summary = useMemo(
+    () => ({
+      total: summaryCounts.total,
+      active: summaryCounts.active,
+      inactive: Math.max(
+        0,
+        summaryCounts.total - summaryCounts.active
+      ),
+    }),
+    [summaryCounts]
+  );
 
-    return {
-      total: totalItems,
-      active,
-      inactive: Math.max(0, totalItems - active),
-    };
-  }, [summaryActiveCount, totalItems]);
-
-  const filteredAreas = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
-    return areas.filter((area) => {
-      const matchesSearch =
-        !query ||
-        area.name.toLowerCase().includes(query) ||
-        area.city.toLowerCase().includes(query);
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "active"
-          ? area.isActive
-          : !area.isActive);
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [areas, searchTerm, statusFilter]);
-
+  const hasAppliedFilters =
+    search.length > 0 || statusFilter !== "all";
   const hasActiveFilters =
-    searchTerm.trim().length > 0 || statusFilter !== "all";
+    hasAppliedFilters || searchInput.trim().length > 0;
+  const rangeStart =
+    result && totalItems > 0
+      ? (result.page - 1) * result.limit + 1
+      : 0;
+  const rangeEnd =
+    result && totalItems > 0
+      ? Math.min(result.page * result.limit, totalItems)
+      : 0;
 
   function handleRetry() {
     reload();
   }
 
   function handleSearchChange(value: string) {
-    setSearchTerm(value);
-    resetPage();
+    setSearchInput(value);
   }
 
   function handleStatusFilterChange(value: AreaStatusFilter) {
-    setStatusFilter(value);
     resetPage();
+    setStatusFilter(value);
+  }
+
+  function handleSortChange(value: AreaSortOption) {
+    resetPage();
+    setSort(value);
   }
 
   function clearFilters() {
-    setSearchTerm("");
-    setStatusFilter("all");
+    setSearchInput("");
     resetPage();
+    setSearch("");
+    setStatusFilter("all");
   }
 
   function openStatusDialog(area: Area) {
@@ -540,7 +627,7 @@ export function ManageAreas() {
             </div>
 
             <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                 <div className="relative min-w-0 flex-1">
                   <Search
                     aria-hidden="true"
@@ -549,7 +636,7 @@ export function ManageAreas() {
                   <Input
                     id="area-search"
                     type="search"
-                    value={searchTerm}
+                    value={searchInput}
                     onChange={(event) =>
                       handleSearchChange(event.target.value)
                     }
@@ -559,42 +646,86 @@ export function ManageAreas() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 sm:inline">
-                    Status
-                  </span>
-                  <Select
-                    value={statusFilter}
-                    onValueChange={(value) => {
-                      handleStatusFilterChange(
-                        value === "active" || value === "inactive"
-                          ? value
-                          : "all"
-                      );
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter service areas by status"
-                      className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Status
+                    </span>
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => {
+                        handleStatusFilterChange(
+                          value === "active" || value === "inactive"
+                            ? value
+                            : "all"
+                        );
+                      }}
                     >
-                      <SelectValue>
-                        {(value) =>
-                          STATUS_FILTER_LABELS[
-                            value as AreaStatusFilter
-                          ] ?? "All statuses"
+                      <SelectTrigger
+                        aria-label="Filter service areas by status"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            STATUS_FILTER_LABELS[
+                              value as AreaStatusFilter
+                            ] ?? "All statuses"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        <SelectItem value="all">
+                          All statuses
+                        </SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">
+                          Inactive
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Sort
+                    </span>
+                    <Select
+                      value={sort}
+                      onValueChange={(value) => {
+                        if (
+                          typeof value === "string" &&
+                          value in AREA_SORT_LABELS
+                        ) {
+                          handleSortChange(
+                            value as AreaSortOption
+                          );
                         }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="rounded-md!">
-                      <SelectItem value="all">
-                        All statuses
-                      </SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">
-                        Inactive
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label="Sort service areas"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-48!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            typeof value === "string" &&
+                            value in AREA_SORT_LABELS
+                              ? AREA_SORT_LABELS[
+                                  value as AreaSortOption
+                                ]
+                              : AREA_SORT_LABELS["name-asc"]
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        {AREA_SORT_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {AREA_SORT_LABELS[option]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
 
@@ -602,11 +733,11 @@ export function ManageAreas() {
                 <span>
                   Showing{" "}
                   <strong className="font-semibold text-ink">
-                    {filteredAreas.length}
+                    {formatCount(rangeStart)}–{formatCount(rangeEnd)}
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {totalItems}
+                    {formatCount(totalItems)}
                   </strong>{" "}
                   service areas
                 </span>
@@ -625,6 +756,21 @@ export function ManageAreas() {
 
             {isLoading ? (
               <AreaListAreaLoading />
+            ) : totalItems === 0 && hasAppliedFilters ? (
+              <AreaEmptyState
+                title="No matching service areas"
+                description="No service areas match your current search or status filter. Try a different name, city, or district, or clear the filters."
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
             ) : totalItems === 0 ? (
               <AreaEmptyState
                 title="No service areas yet"
@@ -639,7 +785,7 @@ export function ManageAreas() {
                   </Link>
                 }
               />
-            ) : filteredAreas.length === 0 ? (
+            ) : areas.length === 0 ? (
               <AreaEmptyState
                 title="No matching service areas"
                 description="No service areas match your current search or status filter. Try a different name, city, or district, or clear the filters."
@@ -656,7 +802,7 @@ export function ManageAreas() {
               />
             ) : (
               <AreaListTable
-                areas={filteredAreas}
+                areas={areas}
                 onView={setViewingArea}
                 onStatusChange={openStatusDialog}
                 onDelete={openDeleteDialog}

@@ -1,9 +1,10 @@
 import { apiRequest } from "@/lib/api/client";
 import {
-  buildPaginationQuery,
+  buildListQuery,
   MAX_PAGE_SIZE,
   type PaginatedResult,
   type PaginationParams,
+  type SortOrderParam,
 } from "@/lib/pagination";
 import type {
   OperatorAssignedRequestSummary,
@@ -11,6 +12,22 @@ import type {
   OperatorProfile,
   UpdateOperatorInput,
 } from "@/lib/operators";
+
+export type OperatorSortBy =
+  | "name"
+  | "email"
+  | "phone"
+  | "isBlocked"
+  | "status"
+  | "createdAt"
+  | "updatedAt";
+
+export type OperatorListParams = PaginationParams & {
+  search?: string;
+  status?: "active" | "inactive";
+  sortBy?: OperatorSortBy;
+  sortOrder?: SortOrderParam;
+};
 
 async function fetchAllOperators(): Promise<OperatorProfile[]> {
   const firstPage = await operatorsApi.getAll({
@@ -32,10 +49,10 @@ async function fetchAllOperators(): Promise<OperatorProfile[]> {
 
 export const operatorsApi = {
   getAll(
-    params: PaginationParams = {}
+    params: OperatorListParams = {}
   ): Promise<PaginatedResult<OperatorProfile>> {
     return apiRequest<PaginatedResult<OperatorProfile>>(
-      `/operators${buildPaginationQuery(params)}`
+      `/operators${buildListQuery(params)}`
     );
   },
 

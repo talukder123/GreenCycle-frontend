@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { AdminOperatorSortOption } from "@/hooks/use-admin-operators";
 import type { OperatorStatusFilter } from "@/lib/operators";
 import { formatCount } from "@/lib/requests";
 
@@ -18,11 +19,12 @@ type AdminOperatorFiltersProps = {
   onSearchChange: (value: string) => void;
   statusFilter: OperatorStatusFilter;
   onStatusFilterChange: (value: OperatorStatusFilter) => void;
+  sort: AdminOperatorSortOption;
+  onSortChange: (value: AdminOperatorSortOption) => void;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   isLoading: boolean;
   totalCount: number;
-  filteredCount: number;
 };
 
 const labelClasses =
@@ -40,24 +42,43 @@ const STATUS_LABELS: Record<OperatorStatusFilter, string> = {
   inactive: "Inactive",
 };
 
+const SORT_LABELS: Record<AdminOperatorSortOption, string> = {
+  "created-desc": "Newest first",
+  "created-asc": "Oldest first",
+  "name-asc": "Name (A-Z)",
+  "name-desc": "Name (Z-A)",
+  "email-asc": "Email (A-Z)",
+  "email-desc": "Email (Z-A)",
+};
+
+const SORT_OPTIONS: AdminOperatorSortOption[] = [
+  "created-desc",
+  "created-asc",
+  "name-asc",
+  "name-desc",
+  "email-asc",
+  "email-desc",
+];
+
 export function AdminOperatorFilters({
   searchInput,
   onSearchChange,
   statusFilter,
   onStatusFilterChange,
+  sort,
+  onSortChange,
   hasActiveFilters,
   onClearFilters,
   isLoading,
   totalCount,
-  filteredCount,
 }: AdminOperatorFiltersProps) {
   return (
     <section
-      aria-label="Search and filter operators"
+      aria-label="Search, filter, and sort operators"
       className="rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm sm:p-5"
     >
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px]">
-        <div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_210px]">
+        <div className="sm:col-span-2 xl:col-span-1">
           <label
             htmlFor="admin-operators-search"
             className={labelClasses}
@@ -132,6 +153,47 @@ export function AdminOperatorFilters({
             </SelectContent>
           </Select>
         </div>
+
+        <div>
+          <label
+            htmlFor="admin-operators-sort"
+            className={labelClasses}
+          >
+            Sort Operators
+          </label>
+          <Select
+            value={sort}
+            onValueChange={(value) => {
+              if (
+                typeof value === "string" &&
+                value in SORT_LABELS
+              ) {
+                onSortChange(value as AdminOperatorSortOption);
+              }
+            }}
+          >
+            <SelectTrigger
+              id="admin-operators-sort"
+              className={`${selectTriggerClasses} mt-1.5`}
+            >
+              <SelectValue placeholder="Newest first">
+                {(value: unknown) =>
+                  typeof value === "string" &&
+                  value in SORT_LABELS
+                    ? SORT_LABELS[value as AdminOperatorSortOption]
+                    : SORT_LABELS["created-desc"]
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="rounded-md!">
+              {SORT_OPTIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {SORT_LABELS[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink/55">
@@ -140,34 +202,31 @@ export function AdminOperatorFilters({
             aria-hidden="true"
             className="h-3 w-48"
           />
-        ) : filteredCount > 0 ? (
+        ) : totalCount > 0 ? (
           <span>
             {hasActiveFilters ? (
               <>
                 <strong className="font-semibold text-ink">
-                  {formatCount(filteredCount)}
-                </strong>{" "}
-                of{" "}
-                <strong className="font-semibold text-ink">
                   {formatCount(totalCount)}
                 </strong>{" "}
-                operators
+                {totalCount === 1
+                  ? "operator matches"
+                  : "operators match"}{" "}
+                the current search and status filter.
               </>
             ) : (
               <>
                 <strong className="font-semibold text-ink">
                   {formatCount(totalCount)}
                 </strong>{" "}
-                {totalCount === 1
-                  ? "operator"
-                  : "operators"}
+                {totalCount === 1 ? "operator" : "operators"}
               </>
             )}
           </span>
-        ) : totalCount === 0 ? (
-          <span>No operators.</span>
-        ) : (
+        ) : hasActiveFilters ? (
           <span>No matching operators.</span>
+        ) : (
+          <span>No operators.</span>
         )}
 
         {hasActiveFilters ? (

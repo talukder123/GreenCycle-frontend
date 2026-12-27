@@ -10,6 +10,19 @@ export type PaginationParams = {
   limit?: number;
 };
 
+export type SortOrderParam = "asc" | "desc";
+
+export type SearchSortParams = PaginationParams & {
+  search?: string;
+  sortBy?: string;
+  sortOrder?: SortOrderParam;
+};
+
+export type ListQueryParams = SearchSortParams & {
+  status?: string;
+  processingStatus?: string;
+};
+
 export type PaginatedResult<T> = {
   items: T[];
   page: number;
@@ -40,6 +53,51 @@ export function buildPaginationQuery(
 
   if (params.limit !== undefined) {
     searchParams.set("limit", String(params.limit));
+  }
+
+  const query = searchParams.toString();
+
+  return query.length > 0 ? `?${query}` : "";
+}
+
+export function buildListQuery(
+  params: ListQueryParams = {}
+): string {
+  const searchParams = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    searchParams.set("page", String(params.page));
+  }
+
+  if (params.limit !== undefined) {
+    searchParams.set("limit", String(params.limit));
+  }
+
+  if (params.search !== undefined) {
+    const search = params.search.trim();
+
+    if (search.length > 0) {
+      searchParams.set("search", search);
+    }
+  }
+
+  if (params.status !== undefined && params.status.length > 0) {
+    searchParams.set("status", params.status);
+  }
+
+  if (
+    params.processingStatus !== undefined &&
+    params.processingStatus.length > 0
+  ) {
+    searchParams.set("processingStatus", params.processingStatus);
+  }
+
+  if (params.sortBy !== undefined && params.sortBy.length > 0) {
+    searchParams.set("sortBy", params.sortBy);
+  }
+
+  if (params.sortOrder !== undefined && params.sortOrder.length > 0) {
+    searchParams.set("sortOrder", params.sortOrder);
   }
 
   const query = searchParams.toString();

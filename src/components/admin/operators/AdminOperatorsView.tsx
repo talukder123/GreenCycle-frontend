@@ -13,77 +13,36 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAdminOperators } from "@/hooks/use-admin-operators";
-import type {
-  OperatorProfile,
-  OperatorStatusFilter,
-} from "@/lib/operators";
+import type { OperatorProfile } from "@/lib/operators";
 
 export function AdminOperatorsView() {
   const {
-    page,
-    limit,
+    query,
+    searchInput,
+    setSearchInput,
+    setStatus,
+    setSort,
+    setPage,
+    setLimit,
+    clearFilters,
+    retry,
     result,
     isLoading,
     error,
-    setPage,
-    setLimit,
-    resetPage,
-    reload,
   } = useAdminOperators();
   const operators = useMemo(
     () => result?.items ?? [],
     [result]
   );
   const totalItems = result?.totalItems ?? 0;
-  const [searchInput, setSearchInput] = useState("");
-  const [statusFilter, setStatusFilter] =
-    useState<OperatorStatusFilter>("all");
   const [selectedOperatorId, setSelectedOperatorId] =
     useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const normalizedSearch = searchInput.trim().toLowerCase();
-
-  const filteredOperators = useMemo(() => {
-    return operators.filter((operator) => {
-      if (statusFilter === "active" && operator.isBlocked) {
-        return false;
-      }
-
-      if (statusFilter === "inactive" && !operator.isBlocked) {
-        return false;
-      }
-
-      if (!normalizedSearch) {
-        return true;
-      }
-
-      return (
-        operator.name.toLowerCase().includes(normalizedSearch) ||
-        operator.email.toLowerCase().includes(normalizedSearch) ||
-        operator.phone.toLowerCase().includes(normalizedSearch)
-      );
-    });
-  }, [operators, statusFilter, normalizedSearch]);
-
+  const hasAppliedFilters =
+    query.search.length > 0 || query.status !== "all";
   const hasActiveFilters =
-    normalizedSearch.length > 0 || statusFilter !== "all";
-
-  function handleSearchChange(value: string) {
-    setSearchInput(value);
-    resetPage();
-  }
-
-  function handleStatusFilterChange(value: OperatorStatusFilter) {
-    setStatusFilter(value);
-    resetPage();
-  }
-
-  function clearFilters() {
-    setSearchInput("");
-    setStatusFilter("all");
-    resetPage();
-  }
+    hasAppliedFilters || searchInput.trim().length > 0;
 
   function handleOpen(operator: OperatorProfile) {
     setSelectedOperatorId(operator.id);
@@ -99,7 +58,7 @@ export function AdminOperatorsView() {
         key={selectedOperatorId}
         operatorId={selectedOperatorId}
         onBack={handleBack}
-        onChanged={reload}
+        onChanged={retry}
       />
     );
   }
@@ -109,26 +68,27 @@ export function AdminOperatorsView() {
       <div className="mt-6 space-y-6">
         <AdminOperatorFilters
           searchInput={searchInput}
-          onSearchChange={handleSearchChange}
-          statusFilter={statusFilter}
-          onStatusFilterChange={handleStatusFilterChange}
+          onSearchChange={setSearchInput}
+          statusFilter={query.status}
+          onStatusFilterChange={setStatus}
+          sort={query.sort}
+          onSortChange={setSort}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
           isLoading={isLoading}
           totalCount={totalItems}
-          filteredCount={filteredOperators.length}
         />
 
         <AdminOperatorListCard
           isLoading={isLoading}
           error={error}
-          operators={filteredOperators}
+          operators={operators}
           totalItems={totalItems}
-          page={result?.page ?? page}
-          limit={result?.limit ?? limit}
+          page={result?.page ?? query.page}
+          limit={result?.limit ?? query.limit}
           totalPages={result?.totalPages ?? 0}
-          hasActiveFilters={hasActiveFilters}
-          onRetry={reload}
+          hasActiveFilters={hasAppliedFilters}
+          onRetry={retry}
           onClearFilters={clearFilters}
           onOpen={handleOpen}
           onCreate={() => setCreateOpen(true)}
@@ -153,7 +113,7 @@ export function AdminOperatorsView() {
           <CreateOperatorForm
             onCreated={() => {
               setCreateOpen(false);
-              reload();
+              retry();
             }}
           />
         </DialogContent>

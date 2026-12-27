@@ -1,8 +1,9 @@
 import { apiRequest } from "@/lib/api/client";
 import {
-  buildPaginationQuery,
+  buildListQuery,
   type PaginatedResult,
   type PaginationParams,
+  type SortOrderParam,
 } from "@/lib/pagination";
 import type {
   Category,
@@ -10,12 +11,28 @@ import type {
   UpdateCategoryInput,
 } from "@/lib/categories";
 
+export type CategorySortBy =
+  | "name"
+  | "description"
+  | "pricePerKg"
+  | "isActive"
+  | "status"
+  | "createdAt"
+  | "updatedAt";
+
+export type CategoryListParams = PaginationParams & {
+  search?: string;
+  status?: "active" | "inactive";
+  sortBy?: CategorySortBy;
+  sortOrder?: SortOrderParam;
+};
+
 export const categoriesApi = {
   getAll(
-    params: PaginationParams = {}
+    params: CategoryListParams = {}
   ): Promise<PaginatedResult<Category>> {
     return apiRequest<PaginatedResult<Category>>(
-      `/categories${buildPaginationQuery(params)}`
+      `/categories${buildListQuery(params)}`
     );
   },
 

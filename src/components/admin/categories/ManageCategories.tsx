@@ -23,8 +23,13 @@ import {
   type Category,
   type CategoryStatusFilter,
 } from "@/lib/categories";
-import { categoriesApi } from "@/lib/api/categories";
+import {
+  categoriesApi,
+  type CategorySortBy,
+} from "@/lib/api/categories";
 import { getApiErrorMessage } from "@/lib/api/client";
+import type { SortOrderParam } from "@/lib/pagination";
+import { formatCount } from "@/lib/requests";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +55,52 @@ const STATUS_FILTER_LABELS: Record<CategoryStatusFilter, string> = {
   active: "Active",
   inactive: "Inactive",
 };
+
+type CategorySortOption =
+  | "name-asc"
+  | "name-desc"
+  | "price-asc"
+  | "price-desc"
+  | "created-desc"
+  | "created-asc";
+
+const CATEGORY_SORT_LABELS: Record<CategorySortOption, string> = {
+  "name-asc": "Name (A-Z)",
+  "name-desc": "Name (Z-A)",
+  "price-asc": "Price (low to high)",
+  "price-desc": "Price (high to low)",
+  "created-desc": "Newest first",
+  "created-asc": "Oldest first",
+};
+
+const CATEGORY_SORT_OPTIONS: CategorySortOption[] = [
+  "name-asc",
+  "name-desc",
+  "price-asc",
+  "price-desc",
+  "created-desc",
+  "created-asc",
+];
+
+function getCategorySortParams(
+  sort: CategorySortOption
+): { sortBy: CategorySortBy; sortOrder: SortOrderParam } {
+  switch (sort) {
+    case "name-desc":
+      return { sortBy: "name", sortOrder: "desc" };
+    case "price-asc":
+      return { sortBy: "pricePerKg", sortOrder: "asc" };
+    case "price-desc":
+      return { sortBy: "pricePerKg", sortOrder: "desc" };
+    case "created-desc":
+      return { sortBy: "createdAt", sortOrder: "desc" };
+    case "created-asc":
+      return { sortBy: "createdAt", sortOrder: "asc" };
+    case "name-asc":
+    default:
+      return { sortBy: "name", sortOrder: "asc" };
+  }
+}
 
 const primaryActionClasses =
   "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
@@ -227,11 +278,17 @@ function CategoryEmptyState({
 }
 
 export function ManageCategories() {
-  const [summaryActiveCount, setSummaryActiveCount] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState({
+    total: 0,
+    active: 0,
+  });
   const [summaryReloadKey, setSummaryReloadKey] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<CategoryStatusFilter>("all");
+  const [sort, setSort] =
+    useState<CategorySortOption>("name-asc");
   const [viewingCategory, setViewingCategory] = useState<Category | null>(
     null
   );
@@ -254,16 +311,24 @@ export function ManageCategories() {
     resetPage,
     reload,
   } = usePaginatedList<Category>({
-    load: ({ page: requestedPage, limit: requestedLimit }) =>
-      categoriesApi.getAll({
+    load: ({ page: requestedPage, limit: requestedLimit }) => {
+      const sortParams = getCategorySortParams(sort);
+
+      return categoriesApi.getAll({
         page: requestedPage,
         limit: requestedLimit,
-      }),
+        search: search || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        sortBy: sortParams.sortBy,
+        sortOrder: sortParams.sortOrder,
+      });
+    },
     getErrorMessage: (error) =>
       getApiErrorMessage(
         error,
         "We could not load the category list. Please try again."
       ),
+    queryKey: `${search}|${statusFilter}|${sort}`,
   });
 
   const categories = useMemo(
@@ -273,17 +338,40 @@ export function ManageCategories() {
   const totalItems = result?.totalItems ?? 0;
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const trimmed = searchInput.trim();
+
+      if (trimmed === search) {
+        return;
+      }
+
+      resetPage();
+      setSearch(trimmed);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchInput, search, resetPage]);
+
+  useEffect(() => {
     let cancelled = false;
 
-    categoriesApi
-      .getActive()
-      .then((items) => {
+    Promise.all([
+      categoriesApi.getActive(),
+      categoriesApi.getAll({ page: 1, limit: 1 }),
+    ])
+      .then(([activeItems, totalResult]) => {
         if (cancelled) return;
-        setSummaryActiveCount(items.length);
+        const total = totalResult.totalItems;
+        setSummaryCounts({
+          total,
+          active: Math.min(activeItems.length, total),
+        });
       })
       .catch(() => {
         if (cancelled) return;
-        setSummaryActiveCount(0);
+        setSummaryCounts({ total: 0, active: 0 });
       });
 
     return () => {
@@ -291,53 +379,54 @@ export function ManageCategories() {
     };
   }, [summaryReloadKey]);
 
-  const summary = useMemo(() => {
-    const active = Math.min(summaryActiveCount, totalItems);
+  const summary = useMemo(
+    () => ({
+      total: summaryCounts.total,
+      active: summaryCounts.active,
+      inactive: Math.max(
+        0,
+        summaryCounts.total - summaryCounts.active
+      ),
+    }),
+    [summaryCounts]
+  );
 
-    return {
-      total: totalItems,
-      active,
-      inactive: Math.max(0, totalItems - active),
-    };
-  }, [summaryActiveCount, totalItems]);
-
-  const filteredCategories = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
-    return categories.filter((category) => {
-      const matchesSearch =
-        !query || category.name.toLowerCase().includes(query);
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "active"
-          ? category.isActive
-          : !category.isActive);
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [categories, searchTerm, statusFilter]);
-
+  const hasAppliedFilters =
+    search.length > 0 || statusFilter !== "all";
   const hasActiveFilters =
-    searchTerm.trim().length > 0 || statusFilter !== "all";
+    hasAppliedFilters || searchInput.trim().length > 0;
+  const rangeStart =
+    result && totalItems > 0
+      ? (result.page - 1) * result.limit + 1
+      : 0;
+  const rangeEnd =
+    result && totalItems > 0
+      ? Math.min(result.page * result.limit, totalItems)
+      : 0;
 
   function handleRetry() {
     reload();
   }
 
   function handleSearchChange(value: string) {
-    setSearchTerm(value);
-    resetPage();
+    setSearchInput(value);
   }
 
   function handleStatusFilterChange(value: CategoryStatusFilter) {
-    setStatusFilter(value);
     resetPage();
+    setStatusFilter(value);
+  }
+
+  function handleSortChange(value: CategorySortOption) {
+    resetPage();
+    setSort(value);
   }
 
   function clearFilters() {
-    setSearchTerm("");
-    setStatusFilter("all");
+    setSearchInput("");
     resetPage();
+    setSearch("");
+    setStatusFilter("all");
   }
 
   function openDeleteDialog(category: Category) {
@@ -461,7 +550,7 @@ export function ManageCategories() {
             </div>
 
             <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                 <div className="relative min-w-0 flex-1">
                   <Search
                     aria-hidden="true"
@@ -470,7 +559,7 @@ export function ManageCategories() {
                   <Input
                     id="category-search"
                     type="search"
-                    value={searchTerm}
+                    value={searchInput}
                     onChange={(event) =>
                       handleSearchChange(event.target.value)
                     }
@@ -480,38 +569,82 @@ export function ManageCategories() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 sm:inline">
-                    Status
-                  </span>
-                  <Select
-                    value={statusFilter}
-                    onValueChange={(value) => {
-                      handleStatusFilterChange(
-                        value === "active" || value === "inactive"
-                          ? value
-                          : "all"
-                      );
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter categories by status"
-                      className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Status
+                    </span>
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => {
+                        handleStatusFilterChange(
+                          value === "active" || value === "inactive"
+                            ? value
+                            : "all"
+                        );
+                      }}
                     >
-                      <SelectValue>
-                        {(value) =>
-                          STATUS_FILTER_LABELS[
-                            value as CategoryStatusFilter
-                          ] ?? "All statuses"
+                      <SelectTrigger
+                        aria-label="Filter categories by status"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            STATUS_FILTER_LABELS[
+                              value as CategoryStatusFilter
+                            ] ?? "All statuses"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Sort
+                    </span>
+                    <Select
+                      value={sort}
+                      onValueChange={(value) => {
+                        if (
+                          typeof value === "string" &&
+                          value in CATEGORY_SORT_LABELS
+                        ) {
+                          handleSortChange(
+                            value as CategorySortOption
+                          );
                         }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="rounded-md!">
-                      <SelectItem value="all">All statuses</SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label="Sort categories"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-48!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            typeof value === "string" &&
+                            value in CATEGORY_SORT_LABELS
+                              ? CATEGORY_SORT_LABELS[
+                                  value as CategorySortOption
+                                ]
+                              : CATEGORY_SORT_LABELS["name-asc"]
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        {CATEGORY_SORT_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {CATEGORY_SORT_LABELS[option]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
 
@@ -519,11 +652,11 @@ export function ManageCategories() {
                 <span>
                   Showing{" "}
                   <strong className="font-semibold text-ink">
-                    {filteredCategories.length}
+                    {formatCount(rangeStart)}–{formatCount(rangeEnd)}
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {totalItems}
+                    {formatCount(totalItems)}
                   </strong>{" "}
                   categories
                 </span>
@@ -542,6 +675,21 @@ export function ManageCategories() {
 
             {isLoading ? (
               <CategoryListAreaLoading />
+            ) : totalItems === 0 && hasAppliedFilters ? (
+              <CategoryEmptyState
+                title="No matching categories"
+                description="No categories match your current search or status filter. Try a different name or clear the filters."
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
             ) : totalItems === 0 ? (
               <CategoryEmptyState
                 title="No categories yet"
@@ -556,7 +704,7 @@ export function ManageCategories() {
                   </Link>
                 }
               />
-            ) : filteredCategories.length === 0 ? (
+            ) : categories.length === 0 ? (
               <CategoryEmptyState
                 title="No matching categories"
                 description="No categories match your current search or status filter. Try a different name or clear the filters."
@@ -573,7 +721,7 @@ export function ManageCategories() {
               />
             ) : (
               <CategoryListTable
-                categories={filteredCategories}
+                categories={categories}
                 onView={setViewingCategory}
                 onDelete={openDeleteDialog}
               />

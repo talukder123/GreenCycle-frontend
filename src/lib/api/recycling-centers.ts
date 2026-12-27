@@ -1,15 +1,32 @@
 import { apiRequest } from "@/lib/api/client";
 import {
-  buildPaginationQuery,
+  buildListQuery,
   MAX_PAGE_SIZE,
   type PaginatedResult,
   type PaginationParams,
+  type SortOrderParam,
 } from "@/lib/pagination";
 import type {
   CreateRecyclingCenterInput,
   RecyclingCenter,
   UpdateRecyclingCenterInput,
 } from "@/lib/recycling-centers";
+
+export type RecyclingCenterSortBy =
+  | "name"
+  | "location"
+  | "description"
+  | "isActive"
+  | "status"
+  | "createdAt"
+  | "updatedAt";
+
+export type RecyclingCenterListParams = PaginationParams & {
+  search?: string;
+  status?: "active" | "inactive";
+  sortBy?: RecyclingCenterSortBy;
+  sortOrder?: SortOrderParam;
+};
 
 async function fetchAllRecyclingCenters(): Promise<RecyclingCenter[]> {
   const firstPage = await recyclingCentersApi.getAll({
@@ -35,10 +52,10 @@ export const recyclingCentersApi = {
   },
 
   getAll(
-    params: PaginationParams = {}
+    params: RecyclingCenterListParams = {}
   ): Promise<PaginatedResult<RecyclingCenter>> {
     return apiRequest<PaginatedResult<RecyclingCenter>>(
-      `/recycling-centers${buildPaginationQuery(params)}`
+      `/recycling-centers${buildListQuery(params)}`
     );
   },
 

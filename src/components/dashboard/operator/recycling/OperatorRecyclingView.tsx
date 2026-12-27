@@ -5,11 +5,7 @@ import { OperatorRecyclingDetailsView } from "@/components/dashboard/operator/re
 import { OperatorRecyclingFilters } from "@/components/dashboard/operator/recycling/OperatorRecyclingFilters";
 import { OperatorRecyclingListCard } from "@/components/dashboard/operator/recycling/OperatorRecyclingListCard";
 import { useOperatorRecyclingRequests } from "@/hooks/use-operator-recycling-requests";
-import {
-  matchesProcessingFilter,
-  type OperatorRecyclingRequestItem,
-  type RecyclingProcessingStatusFilter,
-} from "@/lib/recycling";
+import type { OperatorRecyclingRequestItem } from "@/lib/recycling";
 import type { OperatorAssignedCustomerSummary } from "@/lib/requests";
 
 type SelectedRecyclingRequest = {
@@ -19,74 +15,32 @@ type SelectedRecyclingRequest = {
 
 export function OperatorRecyclingView() {
   const {
-    page,
-    limit,
+    query,
+    searchInput,
+    setSearchInput,
+    setProcessingStatus,
+    setSort,
+    setPage,
+    setLimit,
+    clearFilters,
+    retry,
     result,
     isLoading,
     error,
-    setPage,
-    setLimit,
-    resetPage,
-    retry,
   } = useOperatorRecyclingRequests();
   const requests = useMemo(
     () => result?.items ?? [],
     [result]
   );
   const totalItems = result?.totalItems ?? 0;
-  const [searchInput, setSearchInput] = useState("");
-  const [processingStatus, setProcessingStatus] =
-    useState<RecyclingProcessingStatusFilter>("all");
   const [selectedRequest, setSelectedRequest] =
     useState<SelectedRecyclingRequest | null>(null);
 
-  const normalizedSearch = searchInput.trim().toLowerCase();
-
-  const filteredRequests = useMemo(() => {
-    return requests.filter((request) => {
-      if (
-        !matchesProcessingFilter(
-          request.items,
-          processingStatus
-        )
-      ) {
-        return false;
-      }
-
-      if (!normalizedSearch) {
-        return true;
-      }
-
-      const customerName =
-        request.customer?.name?.trim().toLowerCase() ?? "";
-
-      return (
-        request.requestNumber.toLowerCase().includes(normalizedSearch) ||
-        customerName.includes(normalizedSearch)
-      );
-    });
-  }, [requests, processingStatus, normalizedSearch]);
-
+  const hasAppliedFilters =
+    query.search.length > 0 ||
+    query.processingStatus !== "all";
   const hasActiveFilters =
-    normalizedSearch.length > 0 || processingStatus !== "all";
-
-  function handleSearchChange(value: string) {
-    setSearchInput(value);
-    resetPage();
-  }
-
-  function handleProcessingStatusChange(
-    value: RecyclingProcessingStatusFilter
-  ) {
-    setProcessingStatus(value);
-    resetPage();
-  }
-
-  function clearFilters() {
-    setSearchInput("");
-    setProcessingStatus("all");
-    resetPage();
-  }
+    hasAppliedFilters || searchInput.trim().length > 0;
 
   function handleOpen(request: OperatorRecyclingRequestItem) {
     setSelectedRequest({
@@ -115,25 +69,26 @@ export function OperatorRecyclingView() {
     <div className="mt-6 space-y-6">
       <OperatorRecyclingFilters
         searchInput={searchInput}
-        onSearchChange={handleSearchChange}
-        processingStatus={processingStatus}
-        onProcessingStatusChange={handleProcessingStatusChange}
+        onSearchChange={setSearchInput}
+        processingStatus={query.processingStatus}
+        onProcessingStatusChange={setProcessingStatus}
+        sort={query.sort}
+        onSortChange={setSort}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearFilters}
         isLoading={isLoading}
         totalCount={totalItems}
-        filteredCount={filteredRequests.length}
       />
 
       <OperatorRecyclingListCard
         isLoading={isLoading}
         error={error}
-        requests={filteredRequests}
+        requests={requests}
         totalItems={totalItems}
-        page={result?.page ?? page}
-        limit={result?.limit ?? limit}
+        page={result?.page ?? query.page}
+        limit={result?.limit ?? query.limit}
         totalPages={result?.totalPages ?? 0}
-        hasActiveFilters={hasActiveFilters}
+        hasActiveFilters={hasAppliedFilters}
         onRetry={retry}
         onClearFilters={clearFilters}
         onOpen={handleOpen}

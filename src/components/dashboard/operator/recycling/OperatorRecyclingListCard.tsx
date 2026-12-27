@@ -308,9 +308,7 @@ export function OperatorRecyclingListCard({
           />
         ) : requests.length > 0 || totalItems > 0 ? (
           <span className="inline-flex h-6 items-center rounded-md border border-forest/20 bg-mint/25 px-2 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-deep-green">
-            {formatCount(
-              hasActiveFilters ? requests.length : totalItems
-            )}{" "}
+            {formatCount(totalItems)}{" "}
             {hasActiveFilters ? "found" : "total"}
           </span>
         ) : null}
@@ -326,7 +324,11 @@ export function OperatorRecyclingListCard({
       ) : error ? (
         <RecyclingListError message={error} onRetry={onRetry} />
       ) : totalItems === 0 ? (
-        <NoRequestsEmpty />
+        hasActiveFilters ? (
+          <NoResultsEmpty onClearFilters={onClearFilters} />
+        ) : (
+          <NoRequestsEmpty />
+        )
       ) : requests.length === 0 ? (
         hasActiveFilters ? (
           <NoResultsEmpty onClearFilters={onClearFilters} />

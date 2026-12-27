@@ -22,8 +22,13 @@ import { RecyclingCenterListTable } from "@/components/admin/recycling-centers/R
 import { RecyclingCenterStatusDialog } from "@/components/admin/recycling-centers/RecyclingCenterStatusDialog";
 import { Pagination } from "@/components/Pagination";
 import { usePaginatedList } from "@/hooks/use-paginated-list";
-import { recyclingCentersApi } from "@/lib/api/recycling-centers";
+import {
+  recyclingCentersApi,
+  type RecyclingCenterSortBy,
+} from "@/lib/api/recycling-centers";
 import { getApiErrorMessage } from "@/lib/api/client";
+import type { SortOrderParam } from "@/lib/pagination";
+import { formatCount } from "@/lib/requests";
 import type {
   RecyclingCenter,
   RecyclingCenterStatusFilter,
@@ -57,6 +62,55 @@ const STATUS_FILTER_LABELS: Record<RecyclingCenterStatusFilter, string> = {
   active: "Active",
   inactive: "Inactive",
 };
+
+type RecyclingCenterSortOption =
+  | "name-asc"
+  | "name-desc"
+  | "location-asc"
+  | "location-desc"
+  | "created-desc"
+  | "created-asc";
+
+const RECYCLING_CENTER_SORT_LABELS: Record<
+  RecyclingCenterSortOption,
+  string
+> = {
+  "name-asc": "Name (A-Z)",
+  "name-desc": "Name (Z-A)",
+  "location-asc": "Location (A-Z)",
+  "location-desc": "Location (Z-A)",
+  "created-desc": "Newest first",
+  "created-asc": "Oldest first",
+};
+
+const RECYCLING_CENTER_SORT_OPTIONS: RecyclingCenterSortOption[] = [
+  "name-asc",
+  "name-desc",
+  "location-asc",
+  "location-desc",
+  "created-desc",
+  "created-asc",
+];
+
+function getRecyclingCenterSortParams(
+  sort: RecyclingCenterSortOption
+): { sortBy: RecyclingCenterSortBy; sortOrder: SortOrderParam } {
+  switch (sort) {
+    case "name-desc":
+      return { sortBy: "name", sortOrder: "desc" };
+    case "location-asc":
+      return { sortBy: "location", sortOrder: "asc" };
+    case "location-desc":
+      return { sortBy: "location", sortOrder: "desc" };
+    case "created-desc":
+      return { sortBy: "createdAt", sortOrder: "desc" };
+    case "created-asc":
+      return { sortBy: "createdAt", sortOrder: "asc" };
+    case "name-asc":
+    default:
+      return { sortBy: "name", sortOrder: "asc" };
+  }
+}
 
 const primaryActionClasses =
   "inline-flex h-10 items-center justify-center gap-2 rounded-md bg-forest px-4 font-heading text-sm font-semibold text-white transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
@@ -240,9 +294,12 @@ export function ManageRecyclingCenters() {
     active: 0,
     inactive: 0,
   });
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] =
     useState<RecyclingCenterStatusFilter>("all");
+  const [sort, setSort] =
+    useState<RecyclingCenterSortOption>("name-asc");
   const [createOpen, setCreateOpen] = useState(false);
   const [editingCenter, setEditingCenter] =
     useState<RecyclingCenter | null>(null);
@@ -260,16 +317,24 @@ export function ManageRecyclingCenters() {
     resetPage,
     reload,
   } = usePaginatedList<RecyclingCenter>({
-    load: ({ page: requestedPage, limit: requestedLimit }) =>
-      recyclingCentersApi.getAll({
+    load: ({ page: requestedPage, limit: requestedLimit }) => {
+      const sortParams = getRecyclingCenterSortParams(sort);
+
+      return recyclingCentersApi.getAll({
         page: requestedPage,
         limit: requestedLimit,
-      }),
+        search: search || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        sortBy: sortParams.sortBy,
+        sortOrder: sortParams.sortOrder,
+      });
+    },
     getErrorMessage: (error) =>
       getApiErrorMessage(
         error,
         "We could not load the recycling center list. Please try again."
       ),
+    queryKey: `${search}|${statusFilter}|${sort}`,
   });
 
   const centers = useMemo(
@@ -277,6 +342,23 @@ export function ManageRecyclingCenters() {
     [result]
   );
   const totalItems = result?.totalItems ?? 0;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const trimmed = searchInput.trim();
+
+      if (trimmed === search) {
+        return;
+      }
+
+      resetPage();
+      setSearch(trimmed);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [searchInput, search, resetPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -303,55 +385,51 @@ export function ManageRecyclingCenters() {
 
   const summary = useMemo(
     () => ({
-      total: Math.max(summaryCounts.total, totalItems),
+      total: summaryCounts.total,
       active: summaryCounts.active,
       inactive: summaryCounts.inactive,
     }),
-    [summaryCounts, totalItems]
+    [summaryCounts]
   );
 
-  const filteredCenters = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-
-    return centers.filter((center) => {
-      const matchesSearch =
-        !query ||
-        center.name.toLowerCase().includes(query) ||
-        center.location.toLowerCase().includes(query) ||
-        center.description.toLowerCase().includes(query);
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "active"
-          ? center.isActive
-          : !center.isActive);
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [centers, searchTerm, statusFilter]);
-
+  const hasAppliedFilters =
+    search.length > 0 || statusFilter !== "all";
   const hasActiveFilters =
-    searchTerm.trim().length > 0 || statusFilter !== "all";
+    hasAppliedFilters || searchInput.trim().length > 0;
+  const rangeStart =
+    result && totalItems > 0
+      ? (result.page - 1) * result.limit + 1
+      : 0;
+  const rangeEnd =
+    result && totalItems > 0
+      ? Math.min(result.page * result.limit, totalItems)
+      : 0;
 
   function handleRetry() {
     reload();
   }
 
   function handleSearchChange(value: string) {
-    setSearchTerm(value);
-    resetPage();
+    setSearchInput(value);
   }
 
   function handleStatusFilterChange(
     value: RecyclingCenterStatusFilter
   ) {
-    setStatusFilter(value);
     resetPage();
+    setStatusFilter(value);
+  }
+
+  function handleSortChange(value: RecyclingCenterSortOption) {
+    resetPage();
+    setSort(value);
   }
 
   function clearFilters() {
-    setSearchTerm("");
-    setStatusFilter("all");
+    setSearchInput("");
     resetPage();
+    setSearch("");
+    setStatusFilter("all");
   }
 
   function refreshCenterList() {
@@ -430,7 +508,7 @@ export function ManageRecyclingCenters() {
             </div>
 
             <div className="mt-6 rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                 <div className="relative min-w-0 flex-1">
                   <Search
                     aria-hidden="true"
@@ -439,7 +517,7 @@ export function ManageRecyclingCenters() {
                   <Input
                     id="recycling-center-search"
                     type="search"
-                    value={searchTerm}
+                    value={searchInput}
                     onChange={(event) =>
                       handleSearchChange(event.target.value)
                     }
@@ -448,42 +526,86 @@ export function ManageRecyclingCenters() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 sm:inline">
-                    Status
-                  </span>
-                  <Select
-                    value={statusFilter}
-                    onValueChange={(value) => {
-                      handleStatusFilterChange(
-                        value === "active" || value === "inactive"
-                          ? value
-                          : "all"
-                      );
-                    }}
-                  >
-                    <SelectTrigger
-                      aria-label="Filter recycling centers by status"
-                      className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Status
+                    </span>
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(value) => {
+                        handleStatusFilterChange(
+                          value === "active" || value === "inactive"
+                            ? value
+                            : "all"
+                        );
+                      }}
                     >
-                      <SelectValue>
-                        {(value) =>
-                          STATUS_FILTER_LABELS[
-                            value as RecyclingCenterStatusFilter
-                          ] ?? "All statuses"
+                      <SelectTrigger
+                        aria-label="Filter recycling centers by status"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-44!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            STATUS_FILTER_LABELS[
+                              value as RecyclingCenterStatusFilter
+                            ] ?? "All statuses"
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        <SelectItem value="all">
+                          All statuses
+                        </SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">
+                          Inactive
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="hidden font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/50 xl:inline">
+                      Sort
+                    </span>
+                    <Select
+                      value={sort}
+                      onValueChange={(value) => {
+                        if (
+                          typeof value === "string" &&
+                          value in RECYCLING_CENTER_SORT_LABELS
+                        ) {
+                          handleSortChange(
+                            value as RecyclingCenterSortOption
+                          );
                         }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="rounded-md!">
-                      <SelectItem value="all">
-                        All statuses
-                      </SelectItem>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">
-                        Inactive
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                      }}
+                    >
+                      <SelectTrigger
+                        aria-label="Sort recycling centers"
+                        className="h-10! w-full! rounded-md! border-deep-green/15 bg-surface/70 text-sm focus-visible:border-forest/60 focus-visible:ring-forest/15 sm:w-48!"
+                      >
+                        <SelectValue>
+                          {(value) =>
+                            typeof value === "string" &&
+                            value in RECYCLING_CENTER_SORT_LABELS
+                              ? RECYCLING_CENTER_SORT_LABELS[
+                                  value as RecyclingCenterSortOption
+                                ]
+                              : RECYCLING_CENTER_SORT_LABELS["name-asc"]
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent className="rounded-md!">
+                        {RECYCLING_CENTER_SORT_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {RECYCLING_CENTER_SORT_LABELS[option]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
 
@@ -491,11 +613,11 @@ export function ManageRecyclingCenters() {
                 <span>
                   Showing{" "}
                   <strong className="font-semibold text-ink">
-                    {filteredCenters.length}
+                    {formatCount(rangeStart)}–{formatCount(rangeEnd)}
                   </strong>{" "}
                   of{" "}
                   <strong className="font-semibold text-ink">
-                    {totalItems}
+                    {formatCount(totalItems)}
                   </strong>
                 </span>
 
@@ -513,6 +635,22 @@ export function ManageRecyclingCenters() {
 
             {isLoading ? (
               <RecyclingCenterListAreaLoading />
+            ) : totalItems === 0 && hasAppliedFilters ? (
+              <RecyclingCenterEmptyState
+                icon={<Search aria-hidden="true" />}
+                title="No matching recycling centers"
+                description="No recycling centers match your current search or status filter. Try a different search or clear the filters."
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={clearFilters}
+                    className="rounded-md border-forest/30 bg-white text-deep-green hover:bg-mint/40"
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
             ) : totalItems === 0 ? (
               <RecyclingCenterEmptyState
                 icon={<Warehouse aria-hidden="true" />}
@@ -529,7 +667,7 @@ export function ManageRecyclingCenters() {
                   </Button>
                 }
               />
-            ) : filteredCenters.length === 0 ? (
+            ) : centers.length === 0 ? (
               <RecyclingCenterEmptyState
                 icon={<Search aria-hidden="true" />}
                 title="No matching recycling centers"
@@ -547,7 +685,7 @@ export function ManageRecyclingCenters() {
               />
             ) : (
               <RecyclingCenterListTable
-                centers={filteredCenters}
+                centers={centers}
                 onEdit={setEditingCenter}
                 onStatusChange={setStatusTarget}
               />

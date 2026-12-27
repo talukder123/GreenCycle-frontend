@@ -1,8 +1,9 @@
 import { apiRequest } from "@/lib/api/client";
 import {
-  buildPaginationQuery,
+  buildListQuery,
   type PaginatedResult,
   type PaginationParams,
+  type SortOrderParam,
 } from "@/lib/pagination";
 import type {
   Area,
@@ -10,16 +11,32 @@ import type {
   UpdateAreaInput,
 } from "@/lib/areas";
 
+export type AreaSortBy =
+  | "name"
+  | "city"
+  | "description"
+  | "isActive"
+  | "status"
+  | "createdAt"
+  | "updatedAt";
+
+export type AreaListParams = PaginationParams & {
+  search?: string;
+  status?: "active" | "inactive";
+  sortBy?: AreaSortBy;
+  sortOrder?: SortOrderParam;
+};
+
 export const areasApi = {
   getActive(): Promise<Area[]> {
     return apiRequest<Area[]>("/areas/active", { skipAuth: true });
   },
 
   getAll(
-    params: PaginationParams = {}
+    params: AreaListParams = {}
   ): Promise<PaginatedResult<Area>> {
     return apiRequest<PaginatedResult<Area>>(
-      `/areas${buildPaginationQuery(params)}`
+      `/areas${buildListQuery(params)}`
     );
   },
 

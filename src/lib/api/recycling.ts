@@ -1,20 +1,35 @@
 import { apiRequest } from "@/lib/api/client";
 import {
-  buildPaginationQuery,
+  buildListQuery,
   type PaginatedResult,
   type PaginationParams,
+  type SortOrderParam,
 } from "@/lib/pagination";
 import type {
   RecyclingRequest,
   SaveRecyclingInput,
 } from "@/lib/recycling";
 
+export type RecyclingSortBy =
+  | "createdAt"
+  | "updatedAt"
+  | "requestNumber"
+  | "status"
+  | "preferredDate";
+
+export type RecyclingListParams = PaginationParams & {
+  search?: string;
+  processingStatus?: "pending" | "processed";
+  sortBy?: RecyclingSortBy;
+  sortOrder?: SortOrderParam;
+};
+
 export const recyclingApi = {
   getEligible(
-    params: PaginationParams = {}
+    params: RecyclingListParams = {}
   ): Promise<PaginatedResult<RecyclingRequest>> {
     return apiRequest<PaginatedResult<RecyclingRequest>>(
-      `/recycling${buildPaginationQuery(params)}`
+      `/recycling${buildListQuery(params)}`
     );
   },
 

@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { OperatorRecyclingSortOption } from "@/hooks/use-operator-recycling-requests";
 import type { RecyclingProcessingStatusFilter } from "@/lib/recycling";
 import { formatCount } from "@/lib/requests";
 
@@ -20,11 +21,12 @@ type OperatorRecyclingFiltersProps = {
   onProcessingStatusChange: (
     value: RecyclingProcessingStatusFilter
   ) => void;
+  sort: OperatorRecyclingSortOption;
+  onSortChange: (value: OperatorRecyclingSortOption) => void;
   hasActiveFilters: boolean;
   onClearFilters: () => void;
   isLoading: boolean;
   totalCount: number;
-  filteredCount: number;
 };
 
 const labelClasses =
@@ -45,24 +47,43 @@ const PROCESSING_STATUS_LABELS: Record<
   processed: "Processed",
 };
 
+const SORT_LABELS: Record<OperatorRecyclingSortOption, string> = {
+  "created-desc": "Newest first",
+  "created-asc": "Oldest first",
+  "requestNumber-asc": "Request number (A-Z)",
+  "requestNumber-desc": "Request number (Z-A)",
+  "preferred-asc": "Preferred date (earliest)",
+  "preferred-desc": "Preferred date (latest)",
+};
+
+const SORT_OPTIONS: OperatorRecyclingSortOption[] = [
+  "created-desc",
+  "created-asc",
+  "requestNumber-asc",
+  "requestNumber-desc",
+  "preferred-asc",
+  "preferred-desc",
+];
+
 export function OperatorRecyclingFilters({
   searchInput,
   onSearchChange,
   processingStatus,
   onProcessingStatusChange,
+  sort,
+  onSortChange,
   hasActiveFilters,
   onClearFilters,
   isLoading,
   totalCount,
-  filteredCount,
 }: OperatorRecyclingFiltersProps) {
   return (
     <section
-      aria-label="Search and filter recycling requests"
+      aria-label="Search, filter, and sort recycling requests"
       className="rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm sm:p-5"
     >
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-        <div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_230px]">
+        <div className="sm:col-span-2 xl:col-span-1">
           <label
             htmlFor="operator-recycling-search"
             className={labelClasses}
@@ -137,6 +158,49 @@ export function OperatorRecyclingFilters({
             </SelectContent>
           </Select>
         </div>
+
+        <div>
+          <label
+            htmlFor="operator-recycling-sort"
+            className={labelClasses}
+          >
+            Sort
+          </label>
+          <Select
+            value={sort}
+            onValueChange={(value) => {
+              if (
+                typeof value === "string" &&
+                value in SORT_LABELS
+              ) {
+                onSortChange(value as OperatorRecyclingSortOption);
+              }
+            }}
+          >
+            <SelectTrigger
+              id="operator-recycling-sort"
+              className={`${selectTriggerClasses} mt-1.5`}
+            >
+              <SelectValue placeholder="Newest first">
+                {(value: unknown) =>
+                  typeof value === "string" &&
+                  value in SORT_LABELS
+                    ? SORT_LABELS[
+                        value as OperatorRecyclingSortOption
+                      ]
+                    : SORT_LABELS["created-desc"]
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="rounded-md!">
+              {SORT_OPTIONS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {SORT_LABELS[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-ink/55">
@@ -145,34 +209,31 @@ export function OperatorRecyclingFilters({
             aria-hidden="true"
             className="h-3 w-48"
           />
-        ) : filteredCount > 0 ? (
+        ) : totalCount > 0 ? (
           <span>
             {hasActiveFilters ? (
               <>
                 <strong className="font-semibold text-ink">
-                  {formatCount(filteredCount)}
-                </strong>{" "}
-                of{" "}
-                <strong className="font-semibold text-ink">
                   {formatCount(totalCount)}
                 </strong>{" "}
-                requests
+                {totalCount === 1
+                  ? "request matches"
+                  : "requests match"}{" "}
+                the current search and processing filter.
               </>
             ) : (
               <>
                 <strong className="font-semibold text-ink">
                   {formatCount(totalCount)}
                 </strong>{" "}
-                {totalCount === 1
-                  ? "request"
-                  : "requests"}
+                {totalCount === 1 ? "request" : "requests"}
               </>
             )}
           </span>
-        ) : totalCount === 0 ? (
-          <span>No requests.</span>
-        ) : (
+        ) : hasActiveFilters ? (
           <span>No matching requests.</span>
+        ) : (
+          <span>No requests.</span>
         )}
 
         {hasActiveFilters ? (
