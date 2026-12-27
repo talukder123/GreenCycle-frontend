@@ -102,7 +102,11 @@ function FormField({
   );
 }
 
-export function CreateOperatorForm() {
+export function CreateOperatorForm({
+  onCreated,
+}: {
+  onCreated?: () => void;
+} = {}) {
   const router = useRouter();
   const [values, setValues] = useState<FormValues>(createEmptyValues);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -206,6 +210,7 @@ export function CreateOperatorForm() {
       setTouched({});
       setShowPassword(false);
       router.refresh();
+      onCreated?.();
     } catch {
       toast.error("Could not create operator", {
         description: "Something went wrong. Please try again.",
