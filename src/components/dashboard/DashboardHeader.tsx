@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { LogoutButton } from "@/components/dashboard/LogoutButton";
+import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { UserRole } from "@/lib/roles";
 
@@ -40,6 +41,8 @@ export function DashboardHeader({ user }: DashboardHeaderProps) {
       </div>
 
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <NotificationBell role={user.role} />
+
         <div className="min-w-0 text-right">
           <p className="max-w-24 truncate font-heading text-xs font-semibold text-midnight sm:max-w-48 sm:text-sm">
             {user.name}
