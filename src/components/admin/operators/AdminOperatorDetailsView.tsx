@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   CircleAlert,
   Pencil,
@@ -39,9 +37,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminOperatorDetails } from "@/hooks/use-admin-operator-details";
 import {
   formatCount,
-  formatCurrency,
   formatDate,
-  formatDateTime,
   formatWeightKg,
 } from "@/lib/requests";
 
@@ -50,9 +46,6 @@ const labelClasses =
 
 const backButtonClasses =
   "inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-forest underline-offset-4 hover:text-deep-green hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
-
-const requestLinkClasses =
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-forest/25 bg-white px-2.5 font-heading text-xs font-semibold text-deep-green transition-colors duration-200 hover:border-forest/50 hover:bg-mint/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none";
 
 function OperatorDetailsSkeleton() {
   return (
@@ -321,21 +314,6 @@ export function AdminOperatorDetailsView({
                 {operator.phone?.trim() || "—"}
               </p>
             </div>
-
-            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
-              <div>
-                <dt className={labelClasses}>Created</dt>
-                <dd className="mt-0.5 font-sans text-xs text-ink/70">
-                  {formatDateTime(operator.createdAt)}
-                </dd>
-              </div>
-              <div>
-                <dt className={labelClasses}>Updated</dt>
-                <dd className="mt-0.5 font-sans text-xs text-ink/70">
-                  {formatDateTime(operator.updatedAt)}
-                </dd>
-              </div>
-            </dl>
           </div>
 
           <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
@@ -435,73 +413,60 @@ export function AdminOperatorDetailsView({
             No assigned requests.
           </p>
         ) : (
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {assignedRequests.map((request) => {
-              const requestDate =
-                request.scheduledDate ?? request.preferredDate;
-              const finalFee = request.finalFee;
+          <ul className="mt-4 divide-y divide-border rounded-md border border-border">
+            {assignedRequests.map((request) => (
+              <li
+                key={request.id}
+                className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.4fr)_auto_auto_minmax(0,1fr)] xl:items-center"
+              >
+                <div className="min-w-0">
+                  <p className={labelClasses}>Request Number</p>
+                  <p
+                    title={request.requestNumber}
+                    className="mt-0.5 break-all font-heading text-sm font-semibold text-midnight"
+                  >
+                    {request.requestNumber || "—"}
+                  </p>
+                </div>
 
-              return (
-                <li
-                  key={request.id}
-                  className="rounded-md border border-border bg-slate-50/40 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p
-                        title={request.requestNumber}
-                        className="break-all font-heading text-sm font-semibold text-midnight"
-                      >
-                        {request.requestNumber || "—"}
-                      </p>
-                      <p className="mt-1 break-words font-sans text-xs text-ink/60">
-                        {request.customerName?.trim() ||
-                          "Customer unavailable"}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <RequestStatusBadge status={request.status} />
-                      <PaymentStatusBadge
-                        status={request.paymentStatus}
-                      />
-                    </div>
+                <div className="min-w-0">
+                  <p className={labelClasses}>Customer Name</p>
+                  <p className="mt-0.5 break-words font-sans text-sm text-ink/75">
+                    {request.customerName?.trim() || "—"}
+                  </p>
+                </div>
+
+                <div className="min-w-0">
+                  <p className={labelClasses}>Pickup Address</p>
+                  <p className="mt-0.5 whitespace-pre-line break-words font-sans text-sm leading-5 text-ink/75">
+                    {request.pickupAddress?.trim() || "—"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className={labelClasses}>Request Status</p>
+                  <div className="mt-1">
+                    <RequestStatusBadge status={request.status} />
                   </div>
+                </div>
 
-                  <dl className="mt-3 grid grid-cols-2 gap-3">
-                    <div>
-                      <dt className={labelClasses}>Pickup Date</dt>
-                      <dd className="mt-0.5 font-sans text-xs text-ink/75">
-                        {formatDate(requestDate)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className={labelClasses}>Final Fee</dt>
-                      <dd className="mt-0.5 font-heading text-xs font-semibold text-midnight tabular-nums">
-                        {typeof finalFee === "number" &&
-                        Number.isFinite(finalFee)
-                          ? formatCurrency(finalFee)
-                          : "—"}
-                      </dd>
-                    </div>
-                  </dl>
-
-                  <div className="mt-3 flex justify-end border-t border-border pt-3">
-                    <Link
-                      href={`/admin/requests/${encodeURIComponent(
-                        request.id
-                      )}`}
-                      className={requestLinkClasses}
-                    >
-                      View Request
-                      <ArrowRight
-                        className="size-3.5"
-                        aria-hidden="true"
-                      />
-                    </Link>
+                <div>
+                  <p className={labelClasses}>Payment Status</p>
+                  <div className="mt-1">
+                    <PaymentStatusBadge
+                      status={request.paymentStatus}
+                    />
                   </div>
-                </li>
-              );
-            })}
+                </div>
+
+                <div className="min-w-0">
+                  <p className={labelClasses}>Assigned Date</p>
+                  <p className="mt-0.5 font-sans text-sm text-ink/75">
+                    {formatDate(request.assignedDate)}
+                  </p>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
       </section>

@@ -12,14 +12,10 @@ export type OperatorAssignedRequestSummary = {
   id: string;
   requestNumber: string;
   customerName: string;
+  pickupAddress: string;
   status: RequestStatus;
   paymentStatus: PaymentStatus;
-  preferredDate: string | null;
-  scheduledDate: string | null;
-  estimatedFee: number;
-  finalFee: number | null;
-  collectedAt: string | null;
-  createdAt: string | null;
+  assignedDate: string | null;
 };
 
 export type OperatorProfile = {
