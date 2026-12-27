@@ -6,9 +6,11 @@ import type {
   CreateRequestInput,
   OperatorAssignedRequestListResult,
   PaymentStatus,
+  RecordCollectionInput,
   RequestDetails,
   RequestListResult,
   RequestStatus,
+  SchedulePickupInput,
 } from "@/lib/requests";
 
 export type RequestListParams = {
@@ -109,6 +111,33 @@ export const requestsApi = {
     );
   },
 
+  async getAllAssigned(
+    params: RequestListParams = {}
+  ): Promise<OperatorAssignedRequestListResult> {
+    const firstPage = await requestsApi.getAssigned({
+      ...params,
+      page: 1,
+      limit: MAX_PAGE_LIMIT,
+    });
+    const items = [...firstPage.items];
+
+    for (
+      let page = 2;
+      page <= firstPage.totalPages;
+      page += 1
+    ) {
+      const nextPage = await requestsApi.getAssigned({
+        ...params,
+        page,
+        limit: MAX_PAGE_LIMIT,
+      });
+
+      items.push(...nextPage.items);
+    }
+
+    return { ...firstPage, items };
+  },
+
   getAllAdmin(
     params: RequestListParams = {}
   ): Promise<AdminRequestListResult> {
@@ -164,6 +193,32 @@ export const requestsApi = {
       {
         method: "PATCH",
         body: JSON.stringify({ operatorId }),
+      }
+    );
+  },
+
+  schedulePickup(
+    id: string,
+    input: SchedulePickupInput
+  ): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/schedule`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }
+    );
+  },
+
+  recordCollection(
+    id: string,
+    input: RecordCollectionInput
+  ): Promise<CollectionRequest> {
+    return apiRequest<CollectionRequest>(
+      `/requests/${encodeURIComponent(id)}/collection`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
       }
     );
   },

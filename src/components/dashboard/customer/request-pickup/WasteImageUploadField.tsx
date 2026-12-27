@@ -23,6 +23,11 @@ type WasteImageUploadFieldProps = {
   image: WasteImageUploadState;
   error?: string;
   disabled?: boolean;
+  id?: string;
+  label?: string;
+  title?: string;
+  description?: string;
+  previewAlt?: string;
   onSelectFile: (file: File) => void;
   onRetry: () => void;
   onRemove: () => void;
@@ -32,6 +37,11 @@ export function WasteImageUploadField({
   image,
   error,
   disabled = false,
+  id = "waste-image",
+  label = "Waste image",
+  title = "Add a photo of the waste",
+  description = "Optional. It helps our team prepare for the pickup.",
+  previewAlt = "Selected waste image preview",
   onSelectFile,
   onRetry,
   onRemove,
@@ -56,10 +66,10 @@ export function WasteImageUploadField({
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Label
-          htmlFor="waste-image"
+          htmlFor={id}
           className="font-heading text-[13px] font-semibold text-ink"
         >
-          Waste image
+          {label}
           <span className="font-sans text-[11px] font-normal text-ink/45">
             (optional)
           </span>
@@ -81,10 +91,10 @@ export function WasteImageUploadField({
               </span>
               <div>
                 <p className="font-heading text-sm font-semibold text-midnight">
-                  Add a photo of the waste
+                  {title}
                 </p>
                 <p className="mt-0.5 font-sans text-xs leading-5 text-ink/55">
-                  Optional. It helps our team prepare for the pickup.
+                  {description}
                 </p>
               </div>
             </div>
@@ -105,7 +115,7 @@ export function WasteImageUploadField({
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-white">
               <Image
                 src={previewSrc}
-                alt="Selected waste image preview"
+                alt={previewAlt}
                 fill
                 unoptimized
                 sizes="(max-width: 640px) 100vw, 180px"
@@ -118,7 +128,7 @@ export function WasteImageUploadField({
                 className="truncate font-heading text-sm font-semibold text-midnight"
                 title={image.fileName ?? undefined}
               >
-                {image.fileName ?? "Waste image"}
+                {image.fileName ?? label}
               </p>
 
               {image.isUploading ? (
@@ -129,7 +139,7 @@ export function WasteImageUploadField({
                   </div>
                   <div
                     role="progressbar"
-                    aria-label="Uploading waste image"
+                    aria-label={`Uploading ${label.toLowerCase()}`}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={image.progress}
@@ -196,7 +206,7 @@ export function WasteImageUploadField({
 
         <input
           ref={fileInputRef}
-          id="waste-image"
+          id={id}
           type="file"
           accept={WASTE_IMAGE_MIME_TYPES.join(",")}
           disabled={disabled}

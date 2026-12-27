@@ -127,8 +127,13 @@ export type AdminRequestListResult = {
   totalPages: number;
 };
 
+export type OperatorAssignedCustomerSummary = {
+  name: string;
+  phone: string;
+};
+
 export type OperatorAssignedRequestItem = CollectionRequest & {
-  customer?: RequestCustomerSummary | null;
+  customer?: OperatorAssignedCustomerSummary | null;
 };
 
 export type OperatorAssignedRequestListResult = {
@@ -157,6 +162,23 @@ export type CreateRequestInput = {
   pickup: PickupInput;
   description?: string;
   wasteImageUrl?: string | null;
+};
+
+export type SchedulePickupInput = {
+  scheduledDate: string;
+  scheduledTimeSlot: string;
+};
+
+export type CollectionItemInput = {
+  categoryId: string;
+  actualWeightKg: number;
+};
+
+export type RecordCollectionInput = {
+  items: CollectionItemInput[];
+  collectionProofImageUrl?: string | null;
+  collectionNotes?: string | null;
+  collectedAt?: string;
 };
 
 export type RequestStatusMeta = {

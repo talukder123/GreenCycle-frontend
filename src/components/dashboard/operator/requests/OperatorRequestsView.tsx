@@ -10,7 +10,6 @@ export function OperatorRequestsView() {
     searchInput,
     setSearchInput,
     setStatus,
-    setPage,
     clearFilters,
     result,
     isLoading,
@@ -43,7 +42,6 @@ export function OperatorRequestsView() {
         hasActiveFilters={hasAppliedFilters}
         onRetry={retry}
         onClearFilters={clearFilters}
-        onPageChange={setPage}
       />
     </div>
   );

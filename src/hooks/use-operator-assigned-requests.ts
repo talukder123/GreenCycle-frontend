@@ -13,13 +13,10 @@ export type OperatorAssignedRequestStatusFilter =
   | "all";
 
 export type OperatorAssignedRequestsQuery = {
-  page: number;
-  limit: number;
   search: string;
   status: OperatorAssignedRequestStatusFilter;
 };
 
-const REQUESTS_PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 350;
 
 type PageState = {
@@ -30,24 +27,16 @@ type PageState = {
 
 function createInitialQuery(): OperatorAssignedRequestsQuery {
   return {
-    page: 1,
-    limit: REQUESTS_PAGE_SIZE,
     search: "",
     status: "all",
   };
 }
 
-function buildPageRequestKey(
+function buildRequestKey(
   query: OperatorAssignedRequestsQuery,
   reloadKey: number
 ): string {
-  return [
-    query.page,
-    query.limit,
-    query.search,
-    query.status,
-    reloadKey,
-  ].join("|");
+  return [query.search, query.status, reloadKey].join("|");
 }
 
 function getAssignedRequestsErrorMessage(
@@ -76,29 +65,9 @@ export function useOperatorAssignedRequests() {
     null
   );
 
-  const { page, limit, search, status } = query;
+  const { search, status } = query;
 
-  const pageRequestKey = buildPageRequestKey(query, reloadKey);
-
-  const applyQueryPatch = useCallback(
-    (patch: Partial<OperatorAssignedRequestsQuery>) => {
-      setQuery((current) => {
-        const next = { ...current, ...patch };
-
-        if (
-          next.page === current.page &&
-          next.limit === current.limit &&
-          next.search === current.search &&
-          next.status === current.status
-        ) {
-          return current;
-        }
-
-        return next;
-      });
-    },
-    []
-  );
+  const requestKey = buildRequestKey(query, reloadKey);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -109,7 +78,7 @@ export function useOperatorAssignedRequests() {
           return current;
         }
 
-        return { ...current, search: trimmed, page: 1 };
+        return { ...current, search: trimmed };
       });
     }, SEARCH_DEBOUNCE_MS);
 
@@ -120,16 +89,14 @@ export function useOperatorAssignedRequests() {
 
   useEffect(() => {
     let cancelled = false;
-    const currentKey = buildPageRequestKey(
-      { page, limit, search, status },
+    const currentKey = buildRequestKey(
+      { search, status },
       reloadKey
     );
 
-    async function loadPage() {
+    async function loadRequests() {
       try {
-        const result = await requestsApi.getAssigned({
-          page,
-          limit,
+        const result = await requestsApi.getAllAssigned({
           search: search || undefined,
           status: status === "all" ? undefined : status,
           sortBy: "createdAt",
@@ -157,41 +124,42 @@ export function useOperatorAssignedRequests() {
       }
     }
 
-    void loadPage();
+    void loadRequests();
 
     return () => {
       cancelled = true;
     };
-  }, [page, limit, search, status, reloadKey]);
+  }, [search, status, reloadKey]);
 
   const retry = useCallback(() => {
     setReloadKey((current) => current + 1);
   }, []);
 
-  const setPage = useCallback(
-    (nextPage: number) => {
-      applyQueryPatch({ page: Math.max(1, Math.floor(nextPage)) });
-    },
-    [applyQueryPatch]
-  );
-
   const setStatus = useCallback(
     (nextStatus: OperatorAssignedRequestStatusFilter) => {
-      applyQueryPatch({ status: nextStatus, page: 1 });
+      setQuery((current) => {
+        if (current.status === nextStatus) {
+          return current;
+        }
+
+        return { ...current, status: nextStatus };
+      });
     },
-    [applyQueryPatch]
+    []
   );
 
   const clearFilters = useCallback(() => {
     setSearchInput("");
-    applyQueryPatch({
-      search: "",
-      status: "all",
-      page: 1,
-    });
-  }, [applyQueryPatch]);
+    setQuery((current) => {
+      if (current.search === "" && current.status === "all") {
+        return current;
+      }
 
-  const isLoading = pageState?.requestKey !== pageRequestKey;
+      return { search: "", status: "all" };
+    });
+  }, []);
+
+  const isLoading = pageState?.requestKey !== requestKey;
   const result = isLoading ? null : pageState?.result ?? null;
   const error = isLoading ? null : pageState?.error ?? null;
 
@@ -200,7 +168,6 @@ export function useOperatorAssignedRequests() {
     searchInput,
     setSearchInput,
     setStatus,
-    setPage,
     clearFilters,
     result,
     isLoading,

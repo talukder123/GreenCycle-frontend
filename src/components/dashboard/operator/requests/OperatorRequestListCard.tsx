@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import {
+  ArrowRight,
   CircleAlert,
   ClipboardList,
-  MapPin,
+  Phone,
   RefreshCw,
   Search,
+  UserRound,
 } from "lucide-react";
 import { RequestCategoryChips } from "@/components/requests/RequestCategoryChips";
-import { RequestPagination } from "@/components/requests/RequestPagination";
 import { RequestStatusBadge } from "@/components/requests/RequestStatusBadge";
 import {
   Alert,
@@ -25,14 +27,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type {
   OperatorAssignedRequestItem,
   OperatorAssignedRequestListResult,
@@ -45,99 +39,92 @@ import {
   getRequestEstimatedWeightKg,
 } from "@/lib/requests";
 
-const tableHeadClass =
-  "h-11 px-3 font-heading text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/55";
-const tableCellClass = "px-3 py-3";
-
-const mobileLabelClasses =
+const labelClasses =
   "block font-heading text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/45";
 
+const detailsLinkClasses =
+  "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-forest/25 bg-white px-3 font-heading text-xs font-semibold text-deep-green transition-colors duration-200 hover:border-forest/50 hover:bg-mint/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest/40 focus-visible:ring-offset-2 focus-visible:ring-offset-white motion-reduce:transition-none";
+
 function customerName(request: OperatorAssignedRequestItem): string {
-  const name = request.customer?.name?.trim();
+  return (
+    request.customer?.name?.trim() ||
+    "Customer details unavailable"
+  );
+}
 
-  if (name) {
-    return name;
-  }
+function customerPhone(request: OperatorAssignedRequestItem): string {
+  return request.customer?.phone?.trim() || "";
+}
 
-  return request.customerId?.trim() || "—";
+function DetailsLink({
+  requestId,
+  requestNumber,
+}: {
+  requestId: string;
+  requestNumber: string;
+}) {
+  return (
+    <Link
+      href={`/operator/requests/${encodeURIComponent(requestId)}`}
+      className={detailsLinkClasses}
+    >
+      View Details
+      <ArrowRight className="size-3.5" aria-hidden="true" />
+      <span className="sr-only"> for {requestNumber}</span>
+    </Link>
+  );
 }
 
 function RequestListSkeleton() {
   return (
-    <>
-      <div
-        aria-hidden="true"
-        className="hidden border-t border-border lg:block"
-      >
-        <Table className="min-w-[1040px]">
-          <TableHeader>
-            <TableRow className="bg-slate-50 hover:bg-slate-50">
-              {Array.from({ length: 7 }).map((_, index) => (
-                <TableHead
-                  key={index}
-                  className={`${tableHeadClass} ${
-                    index === 0 ? "pl-5" : ""
-                  } ${index === 6 ? "pr-5" : ""}`}
-                >
-                  <Skeleton className="h-3 w-16" />
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {Array.from({ length: 5 }).map((_, rowIndex) => (
-              <TableRow key={rowIndex}>
-                {Array.from({ length: 7 }).map((__, cellIndex) => (
-                  <TableCell
-                    key={cellIndex}
-                    className={tableCellClass}
-                  >
-                    <Skeleton
-                      className={`h-4 ${
-                        cellIndex === 0
-                          ? "w-28"
-                          : cellIndex === 2
-                            ? "w-32"
-                            : cellIndex === 3
-                              ? "w-20"
-                              : cellIndex === 6
-                                ? "w-20 rounded-md"
-                                : "w-20"
-                      }`}
-                    />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+    <ul
+      aria-hidden="true"
+      className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 sm:gap-5 sm:p-5 lg:grid-cols-3"
+    >
+      {Array.from({ length: 6 }).map((_, index) => (
+        <li
+          key={index}
+          className="rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm sm:p-5"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-6 w-20 rounded-md" />
+          </div>
 
-      <ul
-        aria-hidden="true"
-        className="divide-y divide-border border-t border-border lg:hidden"
-      >
-        {Array.from({ length: 3 }).map((_, index) => (
-          <li key={index} className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-28" />
+          <div className="mt-4 space-y-2 rounded-md border border-border bg-slate-50/60 p-3">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-5 w-40" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-4 w-20" />
               </div>
-              <Skeleton className="h-6 w-20 rounded-md" />
+              <div className="space-y-1.5">
+                <Skeleton className="h-3 w-28" />
+                <Skeleton className="h-4 w-16" />
+              </div>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {Array.from({ length: 4 }).map((__, metricIndex) => (
-                <div key={metricIndex} className="space-y-1.5">
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-4 w-24" />
-                </div>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
+          </div>
+
+          <Skeleton className="mt-4 h-9 w-full rounded-md" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -235,7 +222,7 @@ function NoResultsEmpty({
   );
 }
 
-function RequestTableRow({
+function RequestCard({
   request,
 }: {
   request: OperatorAssignedRequestItem;
@@ -243,117 +230,68 @@ function RequestTableRow({
   const categoryNames = getRequestCategoryNames(request);
   const preferredDate = request.pickup?.preferredDate;
   const preferredTimeSlot = request.pickup?.preferredTimeSlot;
-  const customer = customerName(request);
+  const address = request.pickup?.address?.trim();
+  const areaName = request.pickup?.areaNameSnapshot?.trim();
+  const name = customerName(request);
+  const phone = customerPhone(request);
 
   return (
-    <TableRow>
-      <TableCell className={`${tableCellClass} pl-5`}>
-        <span
-          title={request.requestNumber}
-          className="block max-w-[170px] truncate font-heading text-xs font-semibold text-midnight"
-        >
-          {request.requestNumber}
-        </span>
-      </TableCell>
-      <TableCell className="max-w-[180px] whitespace-normal!">
-        <span
-          title={customer}
-          className="block truncate font-sans text-sm font-medium text-ink/80"
-        >
-          {customer}
-        </span>
-      </TableCell>
-      <TableCell className="max-w-[240px] whitespace-normal!">
-        <span className="block text-sm leading-5 text-ink/70">
-          {request.pickup?.address?.trim() || "—"}
-        </span>
-        {request.pickup?.areaNameSnapshot?.trim() ? (
-          <span className="mt-0.5 block text-[11px] text-ink/45">
-            Area: {request.pickup.areaNameSnapshot}
-          </span>
-        ) : null}
-      </TableCell>
-      <TableCell className="whitespace-normal!">
-        <span className="block text-sm text-ink/70">
-          {formatDate(preferredDate)}
-        </span>
-        {preferredTimeSlot ? (
-          <span className="mt-0.5 block text-[11px] text-ink/45">
-            {preferredTimeSlot}
-          </span>
-        ) : null}
-      </TableCell>
-      <TableCell className="whitespace-normal!">
-        <RequestCategoryChips
-          names={categoryNames}
-          maxVisible={2}
-          className="max-w-[190px]"
-        />
-      </TableCell>
-      <TableCell>
-        <span className="font-heading text-sm font-semibold text-ink">
-          {formatWeightKg(
-            getRequestEstimatedWeightKg(request)
-          )}
-        </span>
-      </TableCell>
-      <TableCell className={`${tableCellClass} pr-5`}>
-        <RequestStatusBadge status={request.status} />
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function RequestMobileCard({
-  request,
-}: {
-  request: OperatorAssignedRequestItem;
-}) {
-  const categoryNames = getRequestCategoryNames(request);
-  const preferredDate = request.pickup?.preferredDate;
-  const preferredTimeSlot = request.pickup?.preferredTimeSlot;
-  const customer = customerName(request);
-
-  return (
-    <li className="p-4 sm:p-5">
+    <article className="flex h-full min-w-0 flex-col rounded-lg border border-deep-green/15 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
+          <p className={labelClasses}>Request Number</p>
           <p
             title={request.requestNumber}
-            className="break-all font-heading text-sm font-semibold text-midnight"
+            className="mt-1 break-all font-heading text-sm font-semibold text-midnight"
           >
             {request.requestNumber}
           </p>
-          <p
-            title={customer}
-            className="mt-1 inline-flex max-w-full items-center gap-1.5 font-sans text-xs text-ink/60"
-          >
-            <MapPin
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <p className={labelClasses}>Current Status</p>
+          <RequestStatusBadge status={request.status} />
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-md border border-border bg-slate-50/60 p-3">
+        <p className={labelClasses}>Customer</p>
+        <p className="mt-1 flex items-start gap-1.5 font-heading text-sm font-semibold text-midnight">
+          <UserRound
+            className="mt-0.5 size-4 shrink-0 text-forest"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 break-words">{name}</span>
+        </p>
+        {phone ? (
+          <p className="mt-1.5 flex items-center gap-1.5 font-sans text-xs text-ink/65">
+            <Phone
               className="size-3.5 shrink-0 text-forest"
               aria-hidden="true"
             />
-            <span className="truncate">{customer}</span>
+            <span className="break-words">{phone}</span>
           </p>
-        </div>
-        <RequestStatusBadge status={request.status} />
+        ) : (
+          <p className="mt-1.5 font-sans text-xs text-ink/45">
+            Phone not available
+          </p>
+        )}
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-        <div className="col-span-2">
-          <dt className={mobileLabelClasses}>Pickup Address</dt>
-          <dd className="mt-1 whitespace-pre-line font-sans text-sm leading-5 text-ink/75">
-            {request.pickup?.address?.trim() || "—"}
-            {request.pickup?.areaNameSnapshot?.trim() ? (
+      <dl className="mt-4 flex-1 space-y-3">
+        <div>
+          <dt className={labelClasses}>Pickup Address</dt>
+          <dd className="mt-1 whitespace-pre-line break-words font-sans text-sm leading-5 text-ink/75">
+            {address || "—"}
+            {areaName ? (
               <span className="mt-0.5 block text-[11px] text-ink/45">
-                Area: {request.pickup.areaNameSnapshot}
+                Area: {areaName}
               </span>
             ) : null}
           </dd>
         </div>
-        <div className="col-span-2">
-          <dt className={mobileLabelClasses}>
-            Waste Categories
-          </dt>
+
+        <div>
+          <dt className={labelClasses}>Waste Categories</dt>
           <dd className="mt-1.5">
             <RequestCategoryChips
               names={categoryNames}
@@ -361,31 +299,42 @@ function RequestMobileCard({
             />
           </dd>
         </div>
-        <div>
-          <dt className={mobileLabelClasses}>
-            Preferred Pickup Date
-          </dt>
-          <dd className="mt-1 font-sans text-sm text-ink/75">
-            {formatDate(preferredDate)}
-            {preferredTimeSlot ? (
-              <span className="block text-[11px] text-ink/45">
-                {preferredTimeSlot}
-              </span>
-            ) : null}
-          </dd>
-        </div>
-        <div>
-          <dt className={mobileLabelClasses}>
-            Estimated Weight (kg)
-          </dt>
-          <dd className="mt-1 font-heading text-sm font-semibold text-ink">
-            {formatWeightKg(
-              getRequestEstimatedWeightKg(request)
-            )}
-          </dd>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <dt className={labelClasses}>
+              Preferred Pickup Date
+            </dt>
+            <dd className="mt-1 font-sans text-xs leading-5 text-ink/75 sm:text-sm">
+              {formatDate(preferredDate)}
+              {preferredTimeSlot ? (
+                <span className="block text-[11px] text-ink/45">
+                  {preferredTimeSlot}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+
+          <div>
+            <dt className={labelClasses}>
+              Estimated Total Weight
+            </dt>
+            <dd className="mt-1 font-heading text-sm font-semibold text-ink tabular-nums">
+              {formatWeightKg(
+                getRequestEstimatedWeightKg(request)
+              )}
+            </dd>
+          </div>
         </div>
       </dl>
-    </li>
+
+      <div className="mt-4 pt-1">
+        <DetailsLink
+          requestId={request._id}
+          requestNumber={request.requestNumber}
+        />
+      </div>
+    </article>
   );
 }
 
@@ -396,7 +345,6 @@ export function OperatorRequestListCard({
   hasActiveFilters,
   onRetry,
   onClearFilters,
-  onPageChange,
 }: {
   isLoading: boolean;
   error: string | null;
@@ -404,7 +352,6 @@ export function OperatorRequestListCard({
   hasActiveFilters: boolean;
   onRetry: () => void;
   onClearFilters: () => void;
-  onPageChange: (page: number) => void;
 }) {
   const requests = result?.items ?? [];
 
@@ -456,67 +403,13 @@ export function OperatorRequestListCard({
           <NoRequestsEmpty />
         )
       ) : (
-        <>
-          <div className="hidden border-t border-border lg:block">
-            <Table className="min-w-[1040px]">
-              <TableHeader>
-                <TableRow className="bg-slate-50 hover:bg-slate-50">
-                  <TableHead
-                    className={`${tableHeadClass} pl-5`}
-                  >
-                    Request Number
-                  </TableHead>
-                  <TableHead className={tableHeadClass}>
-                    Customer Name
-                  </TableHead>
-                  <TableHead className={tableHeadClass}>
-                    Pickup Address
-                  </TableHead>
-                  <TableHead className={tableHeadClass}>
-                    Preferred Pickup Date
-                  </TableHead>
-                  <TableHead className={tableHeadClass}>
-                    Waste Categories
-                  </TableHead>
-                  <TableHead className={tableHeadClass}>
-                    Estimated Weight (kg)
-                  </TableHead>
-                  <TableHead
-                    className={`${tableHeadClass} pr-5`}
-                  >
-                    Current Request Status
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {requests.map((request) => (
-                  <RequestTableRow
-                    key={request._id}
-                    request={request}
-                  />
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <ul className="divide-y divide-border border-t border-border lg:hidden">
-            {requests.map((request) => (
-              <RequestMobileCard
-                key={request._id}
-                request={request}
-              />
-            ))}
-          </ul>
-
-          <RequestPagination
-            page={result.page}
-            totalPages={result.totalPages}
-            totalItems={result.totalItems}
-            limit={result.limit}
-            itemLabel="assigned requests"
-            onPageChange={onPageChange}
-          />
-        </>
+        <ul className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 sm:gap-5 sm:p-5 lg:grid-cols-3">
+          {requests.map((request) => (
+            <li key={request._id} className="min-w-0">
+              <RequestCard request={request} />
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

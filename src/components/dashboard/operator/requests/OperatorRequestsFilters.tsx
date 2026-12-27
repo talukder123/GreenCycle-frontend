@@ -51,15 +51,6 @@ export function OperatorRequestsFilters({
   isLoading,
   result,
 }: OperatorRequestsFiltersProps) {
-  const rangeStart =
-    result && result.totalItems > 0
-      ? (result.page - 1) * result.limit + 1
-      : 0;
-  const rangeEnd =
-    result && result.totalItems > 0
-      ? Math.min(result.page * result.limit, result.totalItems)
-      : 0;
-
   return (
     <section
       aria-label="Search and filter assigned requests"
@@ -152,13 +143,11 @@ export function OperatorRequestsFilters({
             <span>
               Showing{" "}
               <strong className="font-semibold text-ink">
-                {formatCount(rangeStart)}–{formatCount(rangeEnd)}
-              </strong>{" "}
-              of{" "}
-              <strong className="font-semibold text-ink">
                 {formatCount(result.totalItems)}
               </strong>{" "}
-              assigned requests
+              {hasActiveFilters
+                ? "assigned requests matching your filters"
+                : "assigned requests"}
             </span>
           ) : hasActiveFilters ? (
             <span>
