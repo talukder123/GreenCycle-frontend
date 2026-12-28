@@ -30,7 +30,7 @@ type XhrUploadResult = {
 const UPLOAD_TIMEOUT_MS = 60_000;
 
 function getUploadUrl(): string {
-  return `${API_BASE_URL.replace(/\/+$/, "")}/uploads/image`;
+  return `${API_BASE_URL}/uploads/image`;
 }
 
 function sendUploadRequest(
